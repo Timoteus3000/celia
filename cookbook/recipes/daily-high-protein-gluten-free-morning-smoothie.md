@@ -19,11 +19,11 @@ diet:
 source: ai
 source_detail: ""
 ai_model: claude-opus-5-5
-status: untested
-gluten_check: pending
+status: tested
+gluten_check: passed
 image: ""
 created: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-24
 ---
 
 # Daily High-Protein Gluten-Free Morning Smoothie

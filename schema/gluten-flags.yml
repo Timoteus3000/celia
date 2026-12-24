@@ -1,7 +1,12 @@
 # Used by scripts/validate.py and by AI agents.
-# A line that contains "gluten-free" (or "gluten free") is never flagged.
+#
+# "Labeled" means the line says "gluten-free" (or "gluten free") for that ingredient:
+# in the same alternative of the name ("gluten-free pasta or rice noodles" labels only
+# the pasta) or in the note after the comma ("2 tbsp soy sauce, gluten-free").
+# "not gluten-free" / "non-gluten-free" never counts as a label.
 
-# Always contain gluten -> error. Matched as substring (so "wheat flour" is caught).
+# Always contain gluten. Matched as substring (so "wheat flour" is caught).
+# Unlabeled -> error. Labeled (e.g. "gluten-free breadcrumbs") -> warning to confirm.
 contains_gluten:
   - wheat
   - spelt
@@ -16,16 +21,25 @@ contains_gluten:
   - durum
   - semolina
   - farro
+  - freekeh
   - bulgur
   - couscous
   - seitan
   - malt
   - breadcrumbs
   - panko
+  - beer
+  - graham
+  - matzo
 
 # Substrings that are safe even though they contain a flag word above.
 safe_exceptions:
   - buckwheat
+  - gruyere
+  - fryer
+  - dryer
+  - root beer
+  - ginger beer
 
 # Only safe as a labeled gluten-free product -> warning. Matched as whole word.
 needs_gf_label:
@@ -43,7 +57,27 @@ needs_gf_label:
   - spaghetti
   - orzo
   - lasagne
+  - gnocchi
   - teriyaki sauce
   - worcestershire sauce
   - crumble
   - streusel
+  - bread
+  - rolls
+  - tortilla
+  - tortillas
+  - wraps
+  - crackers
+  - biscuits
+  - cookies
+  - cornflakes
+  - granola
+  - muesli
+  - cereal
+  - seasoning
+  - spice mix
+  - curry paste
+  - gravy
+  - sausage
+  - sausages
+  - brewer's yeast

@@ -18,7 +18,7 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - `categories.yml` – category slugs and display names
   - `units.yml` – allowed units
   - `gluten-flags.yml` – ingredients that contain gluten or need a "gluten-free" label
-- `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app.
+- `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
 
 ## Recipe format
 
@@ -30,8 +30,8 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   3. `## Instructions` – a numbered list, each step starting with a bold short title: `1. **Knead the dough** – …`
   4. `## Notes` – optional: tips, variations, storage, gluten notes.
 - **Ingredient lines**: `- <amount> <unit> <name>[, <note>]`
-  - amount: `240`, `1,5`, `0.5`, `½`, `1/2`, or a range `2-3`; omit for "to taste" items
-  - unit: only from `units.yml`; omit for countable items (`- 2 eggs`)
+  - amount: `240`, `1.5`, `½`, `1/2`, or a range `2-3` (hyphen); omit for "to taste" items. Use a decimal point, never a comma (the comma starts the note), and no mixed numbers (`1.5`, not `1 ½`)
+  - unit: only from `units.yml`, singular (`2 slice`, not `2 slices`); omit for countable items (`- 2 eggs`)
   - examples: `- 360 g gluten-free flour blend for bread`, `- 1 egg, size M`, `- Salt, to taste`
   - links to base recipes are allowed: `- 500 g [[bread-flour-blend|Bread flour blend]]`
 - Everything in this repo is in **English**: recipe content, code, frontmatter keys, enum values, docs and commit messages.
@@ -57,6 +57,6 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 
 ## Workflow
 
-- Run `python scripts/validate.py` before you finish. Fix all errors; report warnings to the owner.
+- Run `python scripts/validate.py` (and `python -m pytest scripts` after changing the validator) before you finish. Fix all errors; report warnings to the owner.
 - Don't commit or push unless asked. Commit message style: `recipe: add cinnamon-rolls`, `recipe: fix baking time in brownies`, `schema: add category drink`, `app: …`.
 - Schema changes (new field, category, unit) must update the schema files, the template, the validator and this file together. Ask before making them.
