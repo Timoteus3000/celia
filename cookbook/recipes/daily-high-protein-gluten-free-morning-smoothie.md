@@ -7,7 +7,7 @@ tags:
   - quick-meal
   - smoothie
   - meal-prep
-servings: 1
+servings: 2
 servings_unit: glasses
 prep_time: 5
 cook_time: 0

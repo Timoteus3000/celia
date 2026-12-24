@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+  <title>Celia – Gluten-free cookbook</title>
+  <meta name="description" content="Tested gluten-free recipes.">
+  <meta name="theme-color" content="#f5f8f3">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <a class="brand" href="#/"><img src="icons/icon.svg" alt="" width="32" height="32">Celia</a>
+      <label class="theme">Theme
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </div>
+    <p class="reminder"><strong>Check every label for gluten,</strong> every time you shop. Ingredients can change.</p>
+  </header>
+  <main id="main">
+    <p class="status">Loading recipes…</p>
+    <noscript><p class="status">Please turn on JavaScript to see the recipes.</p></noscript>
+  </main>
+</body>
+</html>

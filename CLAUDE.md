@@ -4,7 +4,7 @@ Instructions for Claude and other AI agents working in this repository.
 
 ## What this is
 
-A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault (`cookbook/`). An app (`app/`, not started yet) will later read and edit the same files, so the format must stay strictly machine-readable. Gluten safety matters more than anything else in this repo.
+A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault (`cookbook/`). A static website (`app/`) shows them to friends, and an editor may follow later, so the format must stay strictly machine-readable. Gluten safety matters more than anything else in this repo.
 
 ## Layout
 
@@ -19,6 +19,8 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - `units.yml` – allowed units
   - `gluten-flags.yml` – ingredients that contain gluten or need a "gluten-free" label
 - `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
+- `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` are published; never loosen this rule.
+- `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. See `app/README.md`.
 
 ## Recipe format
 
@@ -57,6 +59,6 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 
 ## Workflow
 
-- Run `python scripts/validate.py` (and `python -m pytest scripts` after changing the validator) before you finish. Fix all errors; report warnings to the owner.
+- Run `python scripts/validate.py` (and `python -m pytest scripts` after changing a script) before you finish. Fix all errors; report warnings to the owner.
 - Don't commit or push unless asked. Commit message style: `recipe: add cinnamon-rolls`, `recipe: fix baking time in brownies`, `schema: add category drink`, `app: …`.
 - Schema changes (new field, category, unit) must update the schema files, the template, the validator and this file together. Ask before making them.

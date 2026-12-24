@@ -1,6 +1,6 @@
 # Celia 🍞🚫
 
-My gluten-free cookbook: my own recipes and AI-generated recipes in Markdown, managed in Obsidian, with a dedicated app coming soon.
+My gluten-free cookbook: my own recipes and AI-generated recipes in Markdown, managed in Obsidian and published as a small website.
 
 ## Quick Start
 
@@ -24,11 +24,13 @@ python scripts/validate.py
 | `cookbook/images/` | Photos, named after the recipe |
 | `schema/` | Format definition: fields, categories, units, gluten warning list |
 | `scripts/validate.py` | Checks all recipes (also runs in GitHub Actions) |
-| `app/` | Later: a dedicated app for viewing and editing |
+| `scripts/build_site.py` | Builds the website from the recipes |
+| `app/` | The website (search, offline mode, installable), see [app/README.md](app/README.md) |
 | `CLAUDE.md` | Instructions for Claude and other agents |
 
 ## Recipe Status
 
 - `status`: `untested` → `tested` → `favorite`
 - `gluten_check`: `pending` → `passed` (set only after verifying the ingredients yourself)
+- Only recipes that are `tested` or `favorite` and `passed` appear on the website
 - `source`: `own`, `ai`, `web`, `book`, `family`
