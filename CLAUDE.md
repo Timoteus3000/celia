@@ -20,11 +20,11 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - `gluten-flags.yml` – ingredients that contain gluten or need a "gluten-free" label
 - `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
 - `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` are published; never loosen this rule.
-- `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. See `app/README.md`.
+- `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. `scripts/test_site.py` tests it in a real browser. See `app/README.md`.
 
 ## Recipe format
 
-- **Filename**: lowercase ASCII kebab-case slug of the title (`cheese-noodles.md`, `apple-streusel-cake.md`). The filename is the recipe's permanent ID; don't rename files without asking.
+- **Filename**: lowercase ASCII kebab-case slug of the title (`cheese-noodles.md`, `apple-streusel-cake.md`). Leave "gluten-free" out of titles and filenames, since every recipe here is. The filename is the recipe's permanent ID; don't rename files without asking.
 - **Frontmatter**: only fields from `schema/recipe.schema.json`. Times are integers in minutes. `category` must be a slug from `categories.yml`. Tags are lowercase ASCII, no spaces, hyphens allowed.
 - **Body**, in this order:
   1. `# <title>` – must match the `title` field exactly.
@@ -59,6 +59,6 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 
 ## Workflow
 
-- Run `python scripts/validate.py` (and `python -m pytest scripts` after changing a script) before you finish. Fix all errors; report warnings to the owner.
+- Run `python scripts/validate.py` (and `python -m pytest scripts` after changing a script or the website) before you finish. Fix all errors; report warnings to the owner.
 - Don't commit or push unless asked. Commit message style: `recipe: add cinnamon-rolls`, `recipe: fix baking time in brownies`, `schema: add category drink`, `app: …`.
 - Schema changes (new field, category, unit) must update the schema files, the template, the validator and this file together. Ask before making them.

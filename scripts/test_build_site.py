@@ -1,7 +1,9 @@
 """Tests for the website export. Run: python -m pytest scripts"""
+import shutil
+
 import pytest
 
-from build_site import build_data, is_published, parse_notes, parse_steps
+from build_site import APP_DIR, NOT_PUBLISHED, build_data, is_published, parse_notes, parse_steps, stamp_version
 from validate import parse_recipe
 
 RECIPE = """---
@@ -80,3 +82,15 @@ def test_export(tmp_path):
 def test_wrapped_lines_are_kept():
     assert parse_steps(["1. **Mix** – One", "   two."]) == [{"title": "Mix", "text": "One two."}]
     assert parse_notes(["- One", "  two", "", "A paragraph."]) == ["One two", "A paragraph."]
+
+
+def test_version_only_changes_with_the_app_files(tmp_path):
+    versions = []
+    for name, extra in [("a", ""), ("b", ""), ("c", "/* changed */")]:
+        dist = tmp_path / name
+        shutil.copytree(APP_DIR, dist, ignore=NOT_PUBLISHED)
+        with open(dist / "style.css", "a", encoding="utf-8") as style:
+            style.write(extra)
+        versions.append(stamp_version(dist))
+        assert f'APP_VERSION = "{versions[-1]}"' in (dist / "app.js").read_text(encoding="utf-8")
+    assert versions[0] == versions[1] != versions[2]

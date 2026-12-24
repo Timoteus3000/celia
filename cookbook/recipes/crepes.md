@@ -1,6 +1,6 @@
 ---
 title: Crepes
-description: Thin, tender gluten-free crepes made with Schär Universalmix (or Keksmix), size L eggs and 1.5% milk – for sweet or savory fillings.
+description: Thin, tender gluten-free crepes made with Schär Universalmix (or Mix C – Kuchen & Kekse), size L eggs and 1.5% milk – for sweet or savory fillings.
 category: dessert
 tags: [crepes, pan, sweet, breakfast, schaer]
 servings: 10
@@ -24,7 +24,7 @@ updated: 2026-12-24
 
 ## Ingredients
 
-- 200 g Schär Universalmix, gluten-free (alternatively Schär Keksmix, gluten-free)
+- 200 g Schär Universalmix, gluten-free (alternatively Schär Mix C – Kuchen & Kekse, gluten-free)
 - 3 eggs, size L, room temperature
 - 450 ml milk, 1.5% fat
 - 50-100 ml water, to thin the batter after resting
@@ -44,7 +44,8 @@ updated: 2026-12-24
 
 ## Notes
 
-- Universalmix vs. Keksmix: Universalmix is the better all-round choice here. Keksmix (made for cookies) should also work but may give slightly more fragile, crumblier crepes. I couldn't verify its exact composition – if it already contains sugar, leave out the sugar here.
+- Universalmix vs. Mix C: Universalmix is the better all-round choice here. Schär Mix C – Kuchen & Kekse (made for cakes and cookies) should also work but may give slightly more fragile, crumblier crepes. It is made of maize starch, maize, rice and lentil flour, modified tapioca starch and guar gum. It has no added sugar, so use the same amount of sugar with both mixes.
+- Allergy note: Schär Mix C may contain traces of soy. Check the pack if that matters to you.
 - Gluten-free crepes tear more easily than wheat crepes: don't flip too early. Wait until the edge lifts on its own. The first crepe is often a test crepe.
 - If the crepes tear a lot, the batter is too thin or the pan not hot enough. If they turn out thick and rubbery, add a little more water.
 - 1.5% milk works well; the melted butter in the batter makes up for the lower fat and keeps the crepes tender and flexible.

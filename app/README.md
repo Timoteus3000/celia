@@ -8,6 +8,8 @@ On every push to `main`, GitHub Actions validates all recipes, runs `scripts/bui
 
 Only recipes with `status: tested` or `favorite` **and** `gluten_check: passed` are published.
 
+The script also writes an app version into `app.js`: an ID made from the files in this folder. There is nothing to maintain. If it has changed when someone returns to an open app, the app reloads itself once to get the new code. New recipes don't change it.
+
 One-time setup: GitHub repo → Settings → Pages → Source → **GitHub Actions**.
 
 ## Files
@@ -15,7 +17,7 @@ One-time setup: GitHub repo → Settings → Pages → Source → **GitHub Actio
 | File | Contents |
 |---|---|
 | `index.html` | Page frame with the label reminder |
-| `app.js` | Loads `recipes.json`, search, start page and recipe page |
+| `app.js` | Loads `recipes.json`, search, filters, start page and recipe page |
 | `theme.js` | System, light and dark theme |
 | `style.css` | Design; all colors are at the top |
 | `sw.js` | Offline mode: network first, saved copy as fallback. Add new app files to `FILES` |
@@ -30,3 +32,5 @@ python -m http.server 8000 --directory app/dist
 ```
 
 Then open <http://localhost:8000>.
+
+`python -m pytest scripts` also tests the website, using the Edge (Windows) or Chrome that is already installed.

@@ -1,5 +1,5 @@
 ---
-title: Daily High-Protein Gluten-Free Morning Smoothie
+title: High-Protein Morning Smoothie
 description: Thick, filling breakfast smoothie with low-fat quark, certified gluten-free oats, banana, flaxseeds and berries.
 category: breakfast
 tags:
@@ -26,7 +26,7 @@ created: 2026-11-06
 updated: 2026-12-24
 ---
 
-# Daily High-Protein Gluten-Free Morning Smoothie
+# High-Protein Morning Smoothie
 
 ## Ingredients
 

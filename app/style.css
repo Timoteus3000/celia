@@ -12,21 +12,25 @@
   --on-reminder: #3a2b00;
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
-  --background: #101510;
-  --surface: #1c221c;
-  --text: #e0e5dd;
-  --muted: #b3bdb1;
-  --outline: #434c43;
-  --primary: #8ed79e;
-  --primary-soft: #1c4a2b;
-  --on-primary-soft: #c5f3cd;
-  --reminder: #4f3c00;
-  --on-reminder: #ffe3a0;
+/* Only on screen: printing always uses the light colors. */
+@media screen {
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --background: #101510;
+    --surface: #1c221c;
+    --text: #e0e5dd;
+    --muted: #b3bdb1;
+    --outline: #434c43;
+    --primary: #8ed79e;
+    --primary-soft: #1c4a2b;
+    --on-primary-soft: #c5f3cd;
+    --reminder: #4f3c00;
+    --on-reminder: #ffe3a0;
+  }
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { -webkit-text-size-adjust: 100%; }
 
@@ -105,6 +109,8 @@ main { padding-block: 1.5rem 4rem; }
   border-radius: .75rem;
 }
 
+.version { margin: 3rem 0 0; color: var(--muted); font-size: .8rem; }
+
 /* Start page */
 
 .search {
@@ -118,7 +124,12 @@ main { padding-block: 1.5rem 4rem; }
 
 .search::placeholder { color: var(--muted); opacity: 1; }
 
-.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1rem; }
+.filter-name { width: 100%; color: var(--muted); font-size: .875rem; }
+
+@media (min-width: 40rem) {
+  .filter-name { width: 4.5rem; }
+}
 
 .chip {
   min-height: 2.5rem;
@@ -193,6 +204,9 @@ article h1 { margin: .25rem 0 .75rem; }
 .facts dt { color: var(--muted); font-size: .85rem; }
 .facts dd { margin: 0; font-weight: 600; }
 
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.5rem; }
+.message { margin: 0; color: var(--muted); font-size: .9rem; }
+
 .columns { display: grid; gap: 2rem; }
 .columns > * { min-width: 0; }
 
@@ -201,12 +215,26 @@ article h1 { margin: .25rem 0 .75rem; }
 }
 
 .panel { padding: 1.25rem; border-radius: 1rem; background: var(--surface); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; min-height: 2.5rem; }
+.panel-head h2 { margin: 0; }
+
+.clear {
+  min-height: 2.5rem;
+  padding: 0 .5rem;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .panel h3 { margin-top: 1.25rem; color: var(--primary); }
 
 .ingredients { margin: 0; padding: 0; list-style: none; }
 .ingredients label { display: flex; gap: .75rem; padding: .55rem 0; cursor: pointer; }
 .ingredients input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--primary); }
-.ingredients input:checked + span { opacity: .6; text-decoration: line-through; }
+.ingredients input:checked + span { color: var(--muted); text-decoration: line-through; }
 .note { color: var(--muted); }
 
 .steps { margin: 0 0 2.5rem; padding: 0; list-style: none; counter-reset: step; }
@@ -236,8 +264,28 @@ article h1 { margin: .25rem 0 .75rem; }
   * { transition: none !important; }
 }
 
+@page { margin: 14mm; }
+
 @media print {
+  :root { --background: #fff; font-size: 9.5pt; }
+  body { line-height: 1.4; }
+  .bar, .back, .toolbar, .clear, .stale, .photo, .version { display: none !important; }
   .top { position: static; }
-  .bar, .back { display: none; }
-  .steps li { break-inside: avoid; }
+  .reminder { padding: 0 0 .5rem; background: none; color: #000; }
+  main { padding: 0; }
+  .lead { max-width: none; margin-bottom: .75rem; }
+  .facts { gap: .5rem 1.5rem; margin-bottom: 1rem; }
+  .columns { grid-template-columns: 1fr 2fr; gap: 1.5rem; align-items: start; }
+  .panel { padding: 0; }
+  .panel h3 { margin-top: .75rem; }
+  .ingredients label { gap: .4rem; padding: .15rem 0; }
+  .ingredients input { width: .8rem; height: .8rem; }
+  .ingredients input:checked + span { color: inherit; text-decoration: none; }
+  .steps { margin-bottom: 1rem; }
+  .steps li { margin-bottom: .6rem; padding-left: 1.5rem; break-inside: avoid; }
+  .steps li::before { width: auto; height: auto; background: none; color: inherit; content: counter(step) "."; line-height: inherit; }
+  .steps h3 { padding: 0; }
+  .steps p { margin: 0; }
+  .notes li { margin-bottom: .25rem; break-inside: avoid; }
+  .source { margin-top: 1rem; }
 }

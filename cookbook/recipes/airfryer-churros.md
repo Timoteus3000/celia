@@ -1,5 +1,5 @@
 ---
-title: Gluten-Free Airfryer Churros
+title: Airfryer Churros
 description: "Crispy on the outside and tender on the inside: gluten-free churros made with Schär Mix B (Mix Brot), optimized for the Airfryer instead of deep-frying."
 category: dessert
 tags: [airfryer, churros, pastry, choux-pastry, schaer]
@@ -16,10 +16,10 @@ status: tested
 gluten_check: passed
 image: ""
 created: 2026-11-16
-updated: 2026-11-16
+updated: 2026-12-24
 ---
 
-# Gluten-Free Airfryer Churros
+# Airfryer Churros
 
 ## Ingredients
 

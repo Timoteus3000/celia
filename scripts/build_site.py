@@ -6,6 +6,7 @@ published. The build stops if any recipe has validation errors.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -16,6 +17,7 @@ from validate import CATEGORIES, IMAGES_DIR, RECIPES_DIR, ROOT, WIKILINK_RE, par
 
 APP_DIR = ROOT / "app"
 DIST_DIR = APP_DIR / "dist"
+VERSION_LINE = 'const APP_VERSION = "dev";'  # in app.js
 NOT_PUBLISHED = shutil.ignore_patterns("dist", "README.md", "recipes.json")
 
 STEP_RE = re.compile(r"^\d+\. \*\*([^*]+)\*\* – (.*)$")
@@ -85,6 +87,41 @@ def build_data(recipes: list[dict]) -> dict:
     return {"categories": CATEGORIES, "recipes": published}
 
 
+def stamp_version(dist: Path) -> str:
+    """Write an ID made from the app files into app.js. Recipes don't change it."""
+    digest = hashlib.sha256()
+    for path in sorted(p for p in dist.rglob("*") if p.is_file()):
+        digest.update(path.relative_to(dist).as_posix().encode())
+        digest.update(path.read_bytes())
+    version = digest.hexdigest()[:8]
+    script = dist / "app.js"
+    code = script.read_text(encoding="utf-8")
+    if code.count(VERSION_LINE) != 1:
+        raise ValueError(f"app.js must contain this line exactly once: {VERSION_LINE}")
+    script.write_text(
+        code.replace(VERSION_LINE, VERSION_LINE.replace("dev", version)), encoding="utf-8"
+    )
+    return version
+
+
+def build(dist: Path) -> dict:
+    """Write the complete website to dist and return the published data."""
+    data = build_data([parse_recipe(path) for path in sorted(RECIPES_DIR.glob("*.md"))])
+    if dist.exists():
+        shutil.rmtree(dist)
+    shutil.copytree(APP_DIR, dist, ignore=NOT_PUBLISHED)
+    data["app"] = stamp_version(dist)
+    (dist / "recipes.json").write_text(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    images = [r["image"] for r in data["recipes"] if "image" in r]
+    if images:
+        (dist / "images").mkdir()
+        for image in images:
+            shutil.copy2(IMAGES_DIR / image, dist / "images" / image)
+    return data
+
+
 def main() -> int:
     paths = sorted(RECIPES_DIR.glob("*.md"))
     broken = [path.name for path in paths if validate(path)[0]]
@@ -93,23 +130,8 @@ def main() -> int:
         print("Run: python scripts/validate.py")
         return 1
 
-    recipes = [parse_recipe(path) for path in paths]
-    data = build_data(recipes)
-
-    if DIST_DIR.exists():
-        shutil.rmtree(DIST_DIR)
-    shutil.copytree(APP_DIR, DIST_DIR, ignore=NOT_PUBLISHED)
-    (DIST_DIR / "recipes.json").write_text(
-        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
-    )
-    images = [r["image"] for r in data["recipes"] if "image" in r]
-    if images:
-        (DIST_DIR / "images").mkdir()
-        for image in images:
-            shutil.copy2(IMAGES_DIR / image, DIST_DIR / "images" / image)
-
-    slugs = {r["slug"] for r in data["recipes"]}
-    hidden = [r["slug"] for r in recipes if r["slug"] not in slugs]
+    slugs = {r["slug"] for r in build(DIST_DIR)["recipes"]}
+    hidden = [path.stem for path in paths if path.stem not in slugs]
     print(f"{len(slugs)} recipes published to {DIST_DIR.relative_to(ROOT)}")
     if hidden:
         print(f"Hidden (not tested or gluten check pending): {', '.join(hidden)}")
