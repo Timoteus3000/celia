@@ -1,7 +1,7 @@
 """Tests for the reference parser and the gluten check. Run: python -m pytest scripts"""
 import pytest
 
-from validate import check_ingredient_format, gluten_findings, parse_ingredient
+from validate import check_ingredient_format, gluten_findings, parse_ingredient, validate
 
 
 @pytest.mark.parametrize(
@@ -98,3 +98,80 @@ def test_labeled_hard_word_needs_confirmation():
 )
 def test_safe_lines(text):
     assert findings(text) == ([], [])
+
+
+VERSION = """- Diet: egg-free
+- Status: untested
+- Gluten check: pending
+- Replace: 60 g butter → 60 g Brand Margarine, soft
+"""
+
+
+def version_messages(tmp_path, text):
+    path = tmp_path / "cake.md"
+    path.write_text(f"""---
+title: Cake
+category: dessert
+servings: 1
+source: own
+status: untested
+gluten_check: pending
+created: 2026-12-25
+updated: 2026-12-25
+---
+
+# Cake
+
+## Ingredients
+
+### Dough
+- 60 g butter
+- 2 eggs
+
+### Filling
+- 60 g butter
+- 20 g butter, melted
+
+## Instructions
+
+1. **Mix** – Mix it.
+
+## Variants
+
+{text}
+""", encoding="utf-8")
+    return validate(path)
+
+
+def test_valid_version(tmp_path):
+    assert version_messages(tmp_path, "### Egg-free\n" + VERSION) == ([], [])
+
+
+@pytest.mark.parametrize(
+    "text, message",
+    [
+        (VERSION, "needs a name"),
+        ("", "is empty"),
+        ("### A\n" + VERSION + "### a\n" + VERSION, "same name"),
+        ("### A\n" + VERSION.replace("egg-free", "eggfree"), "unknown diet"),
+        ("### A\n" + VERSION.replace("- Status: untested\n", ""), "Status"),
+        ("### A\n" + VERSION.replace("pending", "ok"), "Gluten check"),
+        ("### A\n" + VERSION.replace("60 g butter →", "butter →"), "different amounts"),
+        ("### A\n" + VERSION.replace("60 g butter →", "milk →"), "no ingredient called"),
+        ("### A\n" + VERSION.replace("→", "->"), "cannot read line"),
+        ("### A\n" + VERSION + "- Replace: 60 g butter → 1 g salt", "replaced twice"),
+        ("### A\n" + VERSION + "- Replace: eggs → 50 g seitan", "GLUTEN"),
+        ("### A\n" + VERSION + "- Status: tested", "given twice"),
+        ("### A\n" + VERSION + "- Step 2: **Bake** – Bake it.", "no step 2"),
+        ("### A\n" + VERSION + "- Step 1: Mix it.", "Short title"),
+        ("### A\n" + VERSION + "Some text", "cannot read line"),
+    ],
+)
+def test_broken_versions(tmp_path, text, message):
+    errors, _ = version_messages(tmp_path, text)
+    assert any(message in e for e in errors), errors
+
+
+def test_unlabeled_replacement_is_warning(tmp_path):
+    _, warnings = version_messages(tmp_path, "### A\n" + VERSION + "- Replace: eggs → 50 g flour")
+    assert any("labeled gluten-free" in w for w in warnings)

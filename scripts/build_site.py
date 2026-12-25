@@ -2,7 +2,8 @@
 """Build the website: copy app/ to app/dist/ and write recipes.json next to it.
 
 Only recipes that are tested (or favorite) AND gluten_check: passed are
-published. The build stops if any recipe has validation errors.
+published. Each version (## Variants) needs both as well, and is left out until
+then. The build stops if any recipe has validation errors.
 """
 from __future__ import annotations
 
@@ -13,7 +14,10 @@ import shutil
 import sys
 from pathlib import Path
 
-from validate import CATEGORIES, IMAGES_DIR, RECIPES_DIR, ROOT, WIKILINK_RE, parse_recipe, validate
+from validate import (
+    CATEGORIES, IMAGES_DIR, RECIPES_DIR, ROOT, WIKILINK_RE, Ingredient, Variant, parse_recipe, validate,
+    variant_ingredients,
+)
 
 APP_DIR = ROOT / "app"
 DIST_DIR = APP_DIR / "dist"
@@ -63,21 +67,42 @@ def parse_notes(lines: list[str]) -> list[str]:
     return notes
 
 
+def is_variant_published(variant: Variant) -> bool:
+    return is_published({"status": variant.status, "gluten_check": variant.gluten_check})
+
+
+def export_ingredient(ing: Ingredient, replaces: str | None = None) -> dict:
+    keys = ("amount", "unit", "name", "note", "group", "links")
+    result = {key: value for key in keys if (value := getattr(ing, key))}
+    return {**result, "replaces": replaces} if replaces else result
+
+
+def export_variant(recipe: dict, variant: Variant) -> dict:
+    """The complete ingredients and steps, so the app doesn't have to merge anything."""
+    steps = parse_steps(recipe["sections"]["Instructions"])
+    for number, text in variant.steps.items():
+        steps[number - 1] = parse_steps([f"{number}. {text}"])[0]
+    result = {
+        "id": variant.slug,
+        "name": variant.name,
+        "diet": variant.diet,
+        "ingredients": [export_ingredient(*pair) for pair in variant_ingredients(recipe, variant)],
+        "steps": steps,
+        "notes": [plain_links(note) for note in variant.notes],
+    }
+    return {**result, "description": variant.description} if variant.description else result
+
+
 def export_recipe(recipe: dict) -> dict:
     meta = recipe["meta"]
+    variants = [export_variant(recipe, v) for v in recipe["variants"] if is_variant_published(v)]
     return {
         "slug": recipe["slug"],
         **{key: meta[key] for key in META_FIELDS if meta.get(key) not in (None, "", [])},
-        "ingredients": [
-            {
-                key: value
-                for key in ("amount", "unit", "name", "note", "group", "links")
-                if (value := getattr(ing, key))
-            }
-            for ing in recipe["ingredients"]
-        ],
+        "ingredients": [export_ingredient(ing) for ing in recipe["ingredients"]],
         "steps": parse_steps(recipe["sections"]["Instructions"]),
         "notes": parse_notes(recipe["sections"].get("Notes", [])),
+        **({"variants": variants} if variants else {}),
     }
 
 
@@ -133,6 +158,11 @@ def main() -> int:
     slugs = {r["slug"] for r in build(DIST_DIR)["recipes"]}
     hidden = [path.stem for path in paths if path.stem not in slugs]
     print(f"{len(slugs)} recipes published to {DIST_DIR.relative_to(ROOT)}")
+    hidden += [
+        f"{path.stem} ({variant.name})"
+        for path in paths if path.stem in slugs
+        for variant in parse_recipe(path)["variants"] if not is_variant_published(variant)
+    ]
     if hidden:
         print(f"Hidden (not tested or gluten check pending): {', '.join(hidden)}")
     return 0

@@ -94,3 +94,54 @@ def test_version_only_changes_with_the_app_files(tmp_path):
         versions.append(stamp_version(dist))
         assert f'APP_VERSION = "{versions[-1]}"' in (dist / "app.js").read_text(encoding="utf-8")
     assert versions[0] == versions[1] != versions[2]
+
+
+VERSIONS = """## Variants
+
+### Salt-free
+- Diet: vegan
+- Status: tested
+- Gluten check: passed
+- Description: Without salt.
+- Replace: salt → 5 g Brand Herbs, dried
+- Step 2: **Bake longer** – Bake it well.
+- Note: Tastes mild.
+
+### Not cooked yet
+- Diet: vegan
+- Status: untested
+- Gluten check: passed
+- Replace: salt → 5 g herbs
+
+### Not checked yet
+- Diet: vegan
+- Status: favorite
+- Gluten check: pending
+- Replace: salt → 5 g herbs
+
+## Notes"""
+
+
+def load_versions(tmp_path, **fields):
+    load(tmp_path, **fields)
+    path = tmp_path / "test-bread.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("## Notes", VERSIONS), encoding="utf-8")
+    return build_data([parse_recipe(path)])["recipes"]
+
+
+def test_only_safe_versions_are_published(tmp_path):
+    recipe = load_versions(tmp_path)[0]
+    assert recipe["variants"] == [{
+        "id": "salt-free", "name": "Salt-free", "diet": ["vegan"], "description": "Without salt.",
+        "ingredients": [
+            recipe["ingredients"][0],
+            {"amount": "5", "unit": "g", "name": "Brand Herbs", "note": "dried", "group": "Dough", "replaces": "Salt"},
+        ],
+        "steps": [recipe["steps"][0], {"title": "Bake longer", "text": "Bake it well."}],
+        "notes": ["Tastes mild."],
+    }]
+    assert recipe["steps"][1]["title"] == "Bake"  # the original stays as it is
+
+
+def test_safe_version_of_a_hidden_recipe_stays_hidden(tmp_path):
+    assert load_versions(tmp_path, gluten_check="pending") == []

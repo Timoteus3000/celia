@@ -16,7 +16,7 @@ status: tested
 gluten_check: passed
 image: ""
 created: 2026-11-16
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Airfryer Churros
@@ -50,6 +50,18 @@ updated: 2026-12-24
 7. **Oil and airfry** – Brush or spray the churros lightly on all sides with oil. Bake at 190 °C (375 °F) for 10–12 minutes, flipping them carefully after 5–6 minutes (brush dry spots with a little more oil). Bake until golden brown and crispy all around.
 8. **Butter and cinnamon sugar** – While the first batch bakes, mix the coating sugar (60 g) and cinnamon (2 tsp) on a flat plate. As soon as the churros are done, brush them very thinly with melted butter while still piping hot, then immediately roll them in the cinnamon sugar so it sticks.
 9. **Repeat** – Keep the remaining dough covered with plastic wrap or a plate so it doesn't dry out. Repeat piping, baking and coating until all the dough is used – usually 3–4 batches, depending on the size of the basket.
+
+## Variants
+
+### Lactose-free
+- Diet: vegetarian, lactose-free
+- Status: untested
+- Gluten check: pending
+- Replace: low-fat milk → 125 ml MinusL H-Milch laktosefrei, 1.5% fat
+- Replace: 65 g butter → 65 g MinusL Butter laktosefrei, cut into chunks for faster melting
+- Replace: 25 g butter → 25 g MinusL Butter laktosefrei, melted, for brushing after baking
+- Note: Use the same amounts and steps as the original. Schär Mix B is made without milk.
+- Note: These products still contain milk protein, so they are not suitable for a milk allergy.
 
 ## Notes
 

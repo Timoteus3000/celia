@@ -143,12 +143,15 @@ main { padding-block: 1.5rem 4rem; }
 
 .chip:hover { background: var(--surface); }
 
-.chip[aria-pressed="true"] {
+.chip[aria-pressed="true"], .chip[aria-current] {
   border-color: transparent;
   background: var(--primary-soft);
   color: var(--on-primary-soft);
   font-weight: 600;
 }
+
+a.chip { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+.versions { margin: 0 0 1rem; }
 
 .count { margin: 1.25rem 0 .75rem; color: var(--muted); font-size: .9rem; }
 
@@ -187,6 +190,17 @@ main { padding-block: 1.5rem 4rem; }
   font-size: .925rem;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+.badge {
+  align-self: flex-start;
+  margin-bottom: .5rem;
+  padding: .15rem .6rem;
+  border-radius: .4rem;
+  background: var(--primary-soft);
+  color: var(--on-primary-soft);
+  font-size: .85rem;
+  font-weight: 600;
 }
 
 .category { color: var(--primary); font-size: .875rem; font-weight: 600; }
@@ -236,6 +250,7 @@ article h1 { margin: .25rem 0 .75rem; }
 .ingredients input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--primary); }
 .ingredients input:checked + span { color: var(--muted); text-decoration: line-through; }
 .note { color: var(--muted); }
+.replaces { display: block; color: var(--muted); font-size: .875rem; }
 
 .steps { margin: 0 0 2.5rem; padding: 0; list-style: none; counter-reset: step; }
 .steps li { position: relative; margin-bottom: 1.5rem; padding-left: 3rem; counter-increment: step; }
@@ -256,7 +271,7 @@ article h1 { margin: .25rem 0 .75rem; }
 
 .steps h3 { padding-top: .3rem; }
 .steps p { max-width: 65ch; margin: .25rem 0 0; }
-.notes { max-width: 65ch; margin: 0; padding-left: 1.25rem; }
+.notes { max-width: 65ch; margin: 0 0 2rem; padding-left: 1.25rem; }
 .notes li { margin-bottom: .6rem; }
 .source { margin: 2.5rem 0 0; color: var(--muted); font-size: .875rem; }
 
@@ -269,7 +284,7 @@ article h1 { margin: .25rem 0 .75rem; }
 @media print {
   :root { --background: #fff; font-size: 9.5pt; }
   body { line-height: 1.4; }
-  .bar, .back, .toolbar, .clear, .stale, .photo, .version { display: none !important; }
+  .bar, .back, .versions, .toolbar, .clear, .stale, .photo, .version { display: none !important; }
   .top { position: static; }
   .reminder { padding: 0 0 .5rem; background: none; color: #000; }
   main { padding: 0; }

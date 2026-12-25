@@ -17,7 +17,7 @@ status: tested
 gluten_check: passed
 image: ""
 created: 2026-12-20
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Crepes
@@ -41,6 +41,27 @@ updated: 2026-12-24
 5. **Bake the crepes** – Pour in about 60 ml of batter (a small ladle) and immediately swirl the pan so the batter covers the bottom thinly. Bake for 1–1.5 minutes until the edges turn golden and lift away from the pan and the surface no longer looks wet.
 6. **Flip** – Loosen the edge with a thin spatula, flip the crepe and bake for another 30–45 seconds.
 7. **Keep warm** – Stack the finished crepes on a plate and cover with a clean kitchen towel or a second plate so they stay soft. Stir the batter before each crepe and butter the pan every 2–3 crepes.
+
+## Variants
+
+### Lactose-free
+- Diet: vegetarian, lactose-free
+- Status: untested
+- Gluten check: pending
+- Replace: milk → 450 ml MinusL H-Milch laktosefrei, 1.5% fat
+- Replace: butter → 30 g MinusL Butter laktosefrei, melted, plus a little for the pan
+- Note: Use the same amounts and steps as the original.
+- Note: These products still contain milk protein, so they are not suitable for a milk allergy.
+
+### Egg-free
+- Diet: vegetarian, egg-free
+- Status: untested
+- Gluten check: pending
+- Replace: eggs → 30 g 3PAULY Ei-Ersatz, gluten-free, about 6 level tsp, plus 120 ml water
+- Step 1: **Mix the batter** – Stir the egg replacer with the 120 ml water until smooth, then whisk until foamy. Add the sugar, salt, flour mix and about half of the milk and whisk into a smooth, thick batter with no lumps. Then whisk in the remaining milk and the melted butter.
+- Step 6: **Flip** – Wait until the whole edge lifts on its own, loosen it with a thin spatula, flip the crepe carefully and bake for another 30–45 seconds.
+- Note: Without egg the crepes are more fragile. Make them smaller, and add the water for thinning in very small amounts. If they tear, let the batter rest 15 minutes longer.
+- Note: The maker counts 10 g egg replacer plus 40 ml water as one size M egg.
 
 ## Notes
 

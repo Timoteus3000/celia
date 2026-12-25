@@ -25,6 +25,9 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
+/** The name of a recipe version, e.g. "Crepes – Lactose-free". */
+const fullTitle = (r) => (r.version ? `${r.title} – ${r.version}` : r.title);
+
 /** Lowercase and drop accents, so "crepe" finds "crêpe". */
 const normalize = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -94,6 +97,27 @@ function takeSavedScroll() {
   }
 }
 
+/** A version is a full recipe of its own, with its own diets, ingredients and steps. */
+const makeVersion = (recipe, { id, name, notes, ...changes }) => ({
+  ...recipe, ...changes, version: name, versionNotes: notes, path: `${recipe.slug}/${id}`,
+});
+
+function addIndex(version, categories) {
+  version.diets = new Set(version.diet);
+  if (version.diets.has("vegan")) VEGAN_INCLUDES.forEach((diet) => version.diets.add(diet));
+  version.titleIndex = normalize(version.title);
+  version.searchIndex = normalize(
+    [
+      version.title,
+      version.description,
+      categories[version.category],
+      ...(version.tags ?? []),
+      ...version.diets,
+      ...version.ingredients.map((i) => i.name),
+    ].join(" "),
+  );
+}
+
 async function load() {
   state.loadedAt = Date.now();
   try {
@@ -105,19 +129,12 @@ async function load() {
     const data = JSON.parse(json);
     if (!stale && updateApp(data.app)) return;
     for (const recipe of data.recipes) {
-      recipe.diets = new Set(recipe.diet);
-      if (recipe.diets.has("vegan")) VEGAN_INCLUDES.forEach((diet) => recipe.diets.add(diet));
-      recipe.titleIndex = normalize(recipe.title);
-      recipe.searchIndex = normalize(
-        [
-          recipe.title,
-          recipe.description,
-          data.categories[recipe.category],
-          ...(recipe.tags ?? []),
-          ...recipe.diets,
-          ...recipe.ingredients.map((i) => i.name),
-        ].join(" "),
-      );
+      recipe.versions = [recipe, ...(recipe.variants ?? []).map((v) => makeVersion(recipe, v))];
+      recipe.path = recipe.slug;
+      for (const version of recipe.versions) {
+        version.versions = recipe.versions;
+        addIndex(version, data.categories);
+      }
     }
     Object.assign(state, { data, json, stale });
   } catch (error) {
@@ -133,12 +150,13 @@ async function load() {
 function search() {
   const words = normalize(state.query).split(/\s+/).filter(Boolean);
   const inTitle = (r) => words.every((word) => r.titleIndex.includes(word));
-  const found = state.data.recipes.filter(
-    (r) =>
-      (!state.category || r.category === state.category) &&
-      [...state.diets].every((diet) => r.diets.has(diet)) &&
-      words.every((word) => r.searchIndex.includes(word)),
-  );
+  const matches = (r) =>
+    (!state.category || r.category === state.category) &&
+    [...state.diets].every((diet) => r.diets.has(diet)) &&
+    words.every((word) => r.searchIndex.includes(word));
+  // One card per recipe: the original if it fits, otherwise the first version that fits
+  // completely. Two versions that each fit only half never count.
+  const found = state.data.recipes.map((r) => r.versions.find(matches)).filter(Boolean);
   return words.length ? [...found.filter(inTitle), ...found.filter((r) => !inTitle(r))] : found;
 }
 
@@ -147,11 +165,12 @@ function search() {
 function card(recipe) {
   const time = totalTime(recipe);
   return h("li", {},
-    h("a", { className: "card", href: `#/recipe/${recipe.slug}` },
+    h("a", { className: "card", href: `#/recipe/${recipe.path}` },
       image(recipe, { loading: "lazy" }),
       h("div", { className: "card-text" },
         h("span", { className: "category" }, state.data.categories[recipe.category]),
         h("h2", {}, recipe.title),
+        recipe.version && h("span", { className: "badge" }, `${recipe.version} version`),
         recipe.description && h("p", {}, recipe.description),
         h("span", { className: "meta" },
           [time && duration(time), recipe.difficulty && capitalize(recipe.difficulty)].filter(Boolean).join(" · ")),
@@ -167,7 +186,7 @@ function listPage() {
   const categories = [["", "All"], ...Object.entries(state.data.categories).filter(([slug]) => used.has(slug))];
   if (!used.has(state.category)) state.category = "";
 
-  const diets = DIETS.filter((diet) => state.data.recipes.some((r) => r.diets.has(diet)));
+  const diets = DIETS.filter((diet) => state.data.recipes.some((r) => r.versions.some((v) => v.diets.has(diet))));
   state.diets = new Set(diets.filter((diet) => state.diets.has(diet)));
 
   const chip = (name, onclick) =>
@@ -218,15 +237,15 @@ function listPage() {
 const TICKS = "celia-ticks";
 const tickKey = (item) => [item.group, item.amount, item.unit, item.name].join("|");
 
-function saveTicks(slug, ticks) {
+function saveTicks(path, ticks) {
   const all = store.get(TICKS, {});
-  if (ticks.size) all[slug] = [...ticks];
-  else delete all[slug];
+  if (ticks.size) all[path] = [...ticks];
+  else delete all[path];
   store.set(TICKS, all);
 }
 
 function ingredientPanel(recipe) {
-  const ticks = new Set(store.get(TICKS, {})[recipe.slug]);
+  const ticks = new Set(store.get(TICKS, {})[recipe.path]);
   const boxes = [];
   const clear = h("button", {
     type: "button",
@@ -239,7 +258,7 @@ function ingredientPanel(recipe) {
     },
   }, "Clear all");
   function changed() {
-    saveTicks(recipe.slug, ticks);
+    saveTicks(recipe.path, ticks);
     clear.hidden = !boxes.some((box) => box.checked);
   }
   const published = new Set(state.data.recipes.map((r) => r.slug));
@@ -273,7 +292,8 @@ function ingredientPanel(recipe) {
           h("span", {},
             amount && h("strong", {}, amount), amount && " ",
             link ? h("a", { href: `#/recipe/${link}` }, item.name) : item.name,
-            item.note && h("span", { className: "note" }, `, ${item.note}`)),
+            item.note && h("span", { className: "note" }, `, ${item.note}`),
+            item.replaces && h("span", { className: "replaces" }, `instead of ${item.replaces}`)),
         ),
       ),
     );
@@ -288,7 +308,7 @@ const AWAKE = "celia-awake";
 let wakeLock = null;
 let wakeLockPending = false;
 
-const wantsAwake = () => store.get(AWAKE, false) && Boolean(currentSlug()) && !document.hidden;
+const wantsAwake = () => store.get(AWAKE, false) && Boolean(currentPath()) && !document.hidden;
 
 /** Request or release the lock. Returns false if the device refused it. */
 async function updateWakeLock() {
@@ -334,10 +354,10 @@ function toolbar(recipe) {
     type: "button",
     className: "chip",
     onclick: async () => {
-      const url = `${location.origin}${location.pathname}#/recipe/${recipe.slug}`;
+      const url = `${location.origin}${location.pathname}#/recipe/${recipe.path}`;
       try {
         if (navigator.share) {
-          await navigator.share({ title: recipe.title, url });
+          await navigator.share({ title: fullTitle(recipe), url });
         } else {
           await navigator.clipboard.writeText(url);
           message.textContent = "Link copied.";
@@ -359,6 +379,23 @@ const SOURCES = {
   family: "Family recipe",
 };
 
+/** Links to the original and all other versions of the recipe. */
+function versionPicker(recipe) {
+  if (recipe.versions.length < 2) return "";
+  return h("nav", { className: "filter versions", "aria-label": "Version" },
+    h("span", { className: "filter-name" }, "Version"),
+    recipe.versions.map((version) => {
+      const link = h("a", { className: "chip", href: `#/recipe/${version.path}` }, version.version ?? "Original");
+      if (version.path === recipe.path) link.setAttribute("aria-current", "page");
+      return link;
+    }));
+}
+
+const noteList = (title, notes) => (notes?.length ? [
+  h("h2", {}, title),
+  h("ul", { className: "notes" }, notes.map((note) => h("li", {}, inline(note)))),
+] : "");
+
 function recipePage(recipe) {
   const facts = [
     ["Makes", `${recipe.servings} ${recipe.servings_unit ?? "servings"}`],
@@ -373,8 +410,9 @@ function recipePage(recipe) {
     h("a", { className: "back", href: "#/" }, "← All recipes"),
     h("article", {},
       h("span", { className: "category" }, state.data.categories[recipe.category]),
-      h("h1", { tabIndex: -1 }, recipe.title),
+      h("h1", { tabIndex: -1 }, fullTitle(recipe)),
       recipe.description && h("p", { className: "lead" }, recipe.description),
+      versionPicker(recipe),
       toolbar(recipe),
       image(recipe, { className: "photo" }),
       h("dl", { className: "facts" }, facts.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value)))),
@@ -384,10 +422,8 @@ function recipePage(recipe) {
           h("h2", {}, "Instructions"),
           h("ol", { className: "steps" },
             recipe.steps.map((step) => h("li", {}, h("h3", {}, step.title), h("p", {}, inline(step.text))))),
-          recipe.notes.length > 0 && [
-            h("h2", {}, "Notes"),
-            h("ul", { className: "notes" }, recipe.notes.map((note) => h("li", {}, inline(note)))),
-          ]),
+          noteList(`Notes on the ${recipe.version} version`, recipe.versionNotes),
+          noteList(recipe.version ? "Notes on the original recipe" : "Notes", recipe.notes)),
       ),
       h("p", { className: "source" },
         [SOURCES[recipe.source], recipe.source_detail, `Updated ${formatDate(recipe.updated)}`].filter(Boolean).join(" · ")),
@@ -401,21 +437,27 @@ function messagePage(title, text, action) {
   return [h("h1", { tabIndex: -1 }, title), h("p", {}, text), action];
 }
 
-const currentSlug = () => location.hash.match(/^#\/recipe\/([a-z0-9-]+)$/)?.[1];
+/** "crepes" or, for a version, "crepes/lactose-free". */
+const currentPath = () => location.hash.match(/^#\/recipe\/([a-z0-9-]+(?:\/[a-z0-9-]+)?)$/)?.[1];
 
 function render({ keepScroll = false } = {}) {
   const scroll = window.scrollY;
-  const slug = currentSlug();
-  const recipe = state.data?.recipes.find((r) => r.slug === slug);
+  const path = currentPath();
+  const original = state.data?.recipes.find((r) => r.slug === path?.split("/")[0]);
+  const recipe = original?.versions.find((r) => r.path === path);
   let page;
 
   if (!state.data) {
     page = messagePage("Recipes could not be loaded", "Check your internet connection and try again.",
       h("button", { type: "button", className: "chip", onclick: load }, "Try again"));
-  } else if (!slug) {
+  } else if (!path) {
     page = listPage();
   } else if (recipe) {
     page = recipePage(recipe);
+  } else if (original) {
+    // Never show the original instead: it may contain what the reader avoids.
+    page = messagePage("Version not found", "This version is not in the cookbook anymore.",
+      h("a", { href: `#/recipe/${original.path}` }, `Show the original recipe: ${original.title}`));
   } else {
     page = messagePage("Recipe not found", "It may have been removed from the cookbook.",
       h("a", { href: "#/" }, "Show all recipes"));
@@ -426,22 +468,22 @@ function render({ keepScroll = false } = {}) {
       "The latest recipes could not be loaded. You are seeing the copy saved on this device.");
   const version = h("p", { className: "version" }, `App version ${APP_VERSION}`);
   main.replaceChildren(...[notice, page, version].flat().filter(Boolean));
-  document.title = recipe ? `${recipe.title} – Celia` : "Celia – Gluten-free cookbook";
-  window.scrollTo(0, keepScroll ? scroll : slug ? 0 : state.listScroll);
+  document.title = recipe ? `${fullTitle(recipe)} – Celia` : "Celia – Gluten-free cookbook";
+  window.scrollTo(0, keepScroll ? scroll : path ? 0 : state.listScroll);
   updateWakeLock();
 }
 
 // Remember where the list was, so "back" returns to the same place.
 history.scrollRestoration = "manual";
-let onList = !currentSlug();
+let onList = !currentPath();
 window.addEventListener("scroll", () => {
-  if (onList && !currentSlug()) state.listScroll = window.scrollY;
+  if (onList && !currentPath()) state.listScroll = window.scrollY;
 }, { passive: true });
 
 window.addEventListener("hashchange", () => {
   onList = false;
   render();
-  onList = !currentSlug();
+  onList = !currentPath();
   main.querySelector("h1")?.focus({ preventScroll: true });
 });
 

@@ -23,11 +23,23 @@ def recipe(slug, title, category, diet, ingredients, **extra):
     }
 
 
+def version(id, name, diet, ingredient, replaces):
+    return {
+        "id": id, "name": name, "diet": diet, "notes": [f"About {ingredient}."],
+        "ingredients": [{"name": ingredient, "replaces": replaces}],
+        "steps": [{"title": f"Mix the {ingredient}", "text": "Mix."}],
+    }
+
+
 DATA = {
     "categories": {"main": "Main Dishes", "dessert": "Desserts", "soup": "Soups"},
     "recipes": [
         recipe("crepes", "Crêpes", "dessert", ["vegetarian"], [
-            {"amount": "2-3", "name": "eggs", "note": "size L"}, {"amount": "30", "unit": "g", "name": "butter"}]),
+            {"amount": "2-3", "name": "eggs", "note": "size L"}, {"amount": "30", "unit": "g", "name": "butter"}],
+            variants=[
+                version("egg-free", "Egg-free", ["vegetarian", "egg-free"], "Egg powder", "eggs"),
+                version("lactose-free", "Lactose-free", ["vegetarian", "lactose-free"], "Margarine", "butter"),
+            ]),
         recipe("curry", "Curry", "main", ["vegan"], [{"amount": "1", "unit": "can", "name": "chickpeas"}]),
         recipe("steak", "Steak", "main", ["lactose-free"], [{"amount": "2", "name": "steaks"}]),
     ],
@@ -110,14 +122,40 @@ def test_filters(open_page, site):
     page = open_page(site)
     expect(page.get_by_role("button", name="Soups")).to_have_count(0)
     page.get_by_role("button", name="Lactose-free").click()
-    assert titles(page) == ["Curry", "Steak"]  # vegan includes lactose-free
-    page.get_by_role("button", name="Vegetarian").click()
-    assert titles(page) == ["Curry"]
+    assert titles(page) == ["Crêpes", "Curry", "Steak"]  # vegan includes lactose-free
+    expect(page.locator(".badge")).to_have_text(["Lactose-free version"])
+    page.get_by_role("button", name="Egg-free").click()
+    assert titles(page) == ["Curry"]  # no crêpes version is both
     page.get_by_role("button", name="Desserts").click()
     assert titles(page) == []
     page.get_by_role("button", name="All").click()
     page.get_by_role("button", name="Lactose-free").click()
+    page.get_by_role("button", name="Egg-free").click()
+    page.get_by_role("button", name="Vegetarian").click()
     assert titles(page) == ["Crêpes", "Curry"]
+    expect(page.locator(".badge")).to_have_count(0)  # the original fits
+
+
+def test_versions(open_page, site):
+    page = open_page(site)
+    page.get_by_role("button", name="Egg-free").click()
+    page.get_by_role("link", name="Crêpes").click()
+    expect(page.locator("h1")).to_have_text("Crêpes – Egg-free")
+    assert page.url.endswith("#/recipe/crepes/egg-free")
+    expect(page.locator(".ingredients li")).to_have_text(["Egg powderinstead of eggs"])
+    expect(page.locator(".steps h3")).to_have_text(["Mix the Egg powder"])
+    expect(page.locator(".notes").first).to_have_text("About Egg powder.")
+    page.get_by_role("checkbox").check()
+    picker = page.get_by_role("navigation", name="Version")
+    picker.get_by_role("link", name="Original").click()
+    expect(page.locator("h1")).to_have_text("Crêpes")
+    expect(page.locator(".ingredients li")).to_have_count(2)
+    expect(page.locator("input:checked")).to_have_count(0)  # each version has its own ticks
+    expect(picker.locator("[aria-current]")).to_have_text("Original")
+    page.goto(f"{site}#/recipe/curry")
+    expect(picker).to_have_count(0)
+    page.goto(f"{site}#/recipe/crepes/vegan")
+    expect(page.locator("h1")).to_have_text("Version not found")
 
 
 def test_recipe_page(open_page, site):

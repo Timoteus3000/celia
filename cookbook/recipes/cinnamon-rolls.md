@@ -17,7 +17,7 @@ status: untested
 gluten_check: pending
 image: ""
 created: 2026-11-05
-updated: 2026-11-06
+updated: 2026-12-25
 ---
 
 # Cinnamon Rolls
@@ -55,6 +55,19 @@ updated: 2026-11-06
 7. **Second rise** – Cover and let rise for 45 minutes. Preheat the oven to 180 °C (350 °F) top/bottom heat.
 8. **Bake** – Bake for 20–25 minutes until golden brown, covering with aluminum foil after 15 minutes if needed.
 9. **Frosting** – Let cool for 10 minutes. Beat cream cheese, powdered sugar and vanilla until smooth and spread over the warm rolls.
+
+## Variants
+
+### Lactose-free
+- Diet: vegetarian, lactose-free
+- Status: untested
+- Gluten check: pending
+- Replace: warm milk → 240 ml MinusL H-Milch laktosefrei, warm, approx. 37 °C
+- Replace: soft butter → 60 g MinusL Butter laktosefrei, soft
+- Replace: cream cheese → 100 g MinusL Frischkäse laktosefrei, full fat
+- Note: Use the same amounts and steps as the original. Try the original first.
+- Note: I found no gluten statement for the MinusL Frischkäse. Its listed ingredients are cream cheese, lactase and salt; check the pack.
+- Note: These products still contain milk protein, so they are not suitable for a milk allergy.
 
 ## Notes
 

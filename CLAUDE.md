@@ -10,6 +10,7 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 
 - `cookbook/recipes/` – one recipe per file, flat, no subfolders. Categories live in frontmatter, never in folders.
 - `cookbook/templates/recipe.md` – the canonical recipe template. Follow it exactly.
+- `cookbook/templates/variant.md` – the template for one version (`## Variants`).
 - `cookbook/images/` – photos, named after the recipe file (`cinnamon-rolls.jpg`), max. ~300 KB.
 - `cookbook/indexes/` – Obsidian overview notes (Dataview queries). Don't edit unless asked.
 - `cookbook/.obsidian/` – Obsidian settings. Never edit.
@@ -19,7 +20,7 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - `units.yml` – allowed units
   - `gluten-flags.yml` – ingredients that contain gluten or need a "gluten-free" label
 - `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
-- `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` are published; never loosen this rule.
+- `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` are published, and each version needs both itself; never loosen this rule.
 - `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. `scripts/test_site.py` tests it in a real browser. See `app/README.md`.
 
 ## Recipe format
@@ -30,12 +31,17 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   1. `# <title>` – must match the `title` field exactly.
   2. `## Ingredients` – a bullet list. Optional `### Subgroup` headings (e.g. `### Dough`, `### Filling`).
   3. `## Instructions` – a numbered list, each step starting with a bold short title: `1. **Knead the dough** – …`
-  4. `## Notes` – optional: tips, variations, storage, gluten notes.
+  4. `## Variants` – optional: versions for other diets, see below.
+  5. `## Notes` – optional: tips, variations, storage, gluten notes.
 - **Ingredient lines**: `- <amount> <unit> <name>[, <note>]`
   - amount: `240`, `1.5`, `½`, `1/2`, or a range `2-3` (hyphen); omit for "to taste" items. Use a decimal point, never a comma (the comma starts the note), and no mixed numbers (`1.5`, not `1 ½`)
   - unit: only from `units.yml`, singular (`2 slice`, not `2 slices`); omit for countable items (`- 2 eggs`)
   - examples: `- 360 g gluten-free flour blend for bread`, `- 1 egg, size M`, `- Salt, to taste`
   - links to base recipes are allowed: `- 500 g [[bread-flour-blend|Bread flour blend]]`
+- **Versions** (`## Variants`): one `### <name>` per version (`### Vegan`). It stores only the differences to the original, one per line. Template: `cookbook/templates/variant.md`.
+  - Required: `- Diet: …` (all diets the version meets, comma-separated), `- Status: …`, `- Gluten check: …` and at least one `- Replace: <old ingredient> → <new ingredient line>`.
+  - The old ingredient is its name without the note (`eggs`). If it is used with different amounts, add the amount (`65 g butter`). Every replaced line shows the full new line, including the amount.
+  - Optional: `- Step 5: **Short title** – …` replaces that step, `- Description: …` replaces the description, `- Note: …` adds a note (repeatable).
 - Everything in this repo is in **English**: recipe content, code, frontmatter keys, enum values, docs and commit messages.
 
 ## Gluten-free rules (non-negotiable)
@@ -43,8 +49,9 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 - Never use ingredients from `contains_gluten` in `gluten-flags.yml` (wheat, spelt, rye, barley, malt, couscous, bulgur, seitan, …).
 - Ingredients from `needs_gf_label` (oats, soy sauce, broth, baking powder, pasta, …) must say "gluten-free" in the line: `- 2 tbsp soy sauce, gluten-free (e.g. tamari)`.
 - Buckwheat is gluten-free despite its name.
+- Replacements in versions name a **real product** sold in Germany (`Beyond Meat veganes Hack`), not a generic one (`plant-based mince`). Look it up first: never use a product that says it may contain traces of gluten, and only write "gluten-free" if the maker or a shop says so.
 - If you're unsure whether something is safe, say so in `## Notes` and leave `gluten_check: pending`.
-- **Only the owner** sets `gluten_check: passed` or `status: tested` / `favorite`. Never change these fields yourself.
+- **Only the owner** sets `gluten_check: passed` or `status: tested` / `favorite`, also for versions (`Gluten check:`, `Status:`). Never change these fields yourself.
 
 ## Recipes you create
 

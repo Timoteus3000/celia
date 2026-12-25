@@ -3,7 +3,8 @@
 
 Errors (exit code 1): broken frontmatter, unknown category or unit, missing or
 unknown sections, wrong section order, badly formatted steps, title mismatch,
-duplicate titles, unreadable amounts, ingredients that always contain gluten.
+duplicate titles, unreadable amounts, ingredients that always contain gluten,
+broken versions (## Variants).
 Warnings: ingredients that are only safe as labeled gluten-free products,
 labeled products whose name normally means gluten, gluten words in the
 instructions, oversized images.
@@ -15,7 +16,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
@@ -43,10 +44,11 @@ AMOUNT_RE = re.compile(rf"^{NUM}(?:-{NUM})?$")
 WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")
 STEP_RE = re.compile(r"^\d+\. ")
 STEP_FORMAT_RE = re.compile(r"^\d+\. \*\*[^*]+\*\* – \S")
+VARIANT_STEP_RE = re.compile(r"^Step (\d+): (.*)$")
 GF_RE = re.compile(r"gluten[- ]free", re.IGNORECASE)
 NEGATED_GF_RE = re.compile(r"\b(?:not|non)[- ]gluten[- ]free", re.IGNORECASE)
 OR_RE = re.compile(r"\s+or\s+", re.IGNORECASE)
-SECTIONS = ["Ingredients", "Instructions", "Notes"]  # allowed, in this order
+SECTIONS = ["Ingredients", "Instructions", "Variants", "Notes"]  # allowed, in this order
 REQUIRED_SECTIONS = ["Ingredients", "Instructions"]
 MAX_IMAGE_BYTES = 300 * 1024
 
@@ -79,6 +81,92 @@ def parse_ingredient(text: str, group: str | None = None) -> Ingredient:
             unit, plain = tokens[0], tokens[1]
     name, _, note = plain.partition(",")
     return Ingredient(text, amount, unit, name.strip(), note.strip() or None, group, links)
+
+
+@dataclass
+class Variant:
+    """A version of a recipe for another diet. It only stores the differences."""
+    name: str
+    diet: list[str] = field(default_factory=list)
+    status: str | None = None
+    gluten_check: str | None = None
+    description: str | None = None
+    replace: list[tuple[str, Ingredient]] = field(default_factory=list)
+    steps: dict[int, str] = field(default_factory=dict)  # number -> '**Title** – text'
+    notes: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # lines that could not be read
+
+    @property
+    def slug(self) -> str:
+        return re.sub(r"[^a-z0-9]+", "-", self.name.lower()).strip("-")
+
+
+def parse_variants(lines: list[str]) -> list[Variant]:
+    variants: list[Variant] = []
+    seen: set[str] = set()
+    for line in (raw.strip() for raw in lines):
+        if not line:
+            continue
+        if line.startswith("### "):
+            variants.append(Variant(line[4:].strip()))
+            seen = set()
+            continue
+        if not variants:
+            variants.append(Variant(""))  # reported as a missing name
+        variant = variants[-1]
+        text = line.removeprefix("- ")
+        key, _, value = (part.strip() for part in text.partition(":"))
+        step = VARIANT_STEP_RE.match(text)
+        old, arrow, new = (part.strip() for part in value.partition("→"))
+        if not line.startswith("- ") or not value:
+            variant.problems.append(f"cannot read line '{line[:60]}'")
+        elif key in seen:
+            variant.problems.append(f"'{key}' is given twice")
+        elif step:
+            variant.steps[int(step.group(1))] = step.group(2)
+            seen.add(key)
+        elif key == "Replace" and arrow and old and new:
+            variant.replace.append((old, parse_ingredient(new)))
+        elif key == "Note":
+            variant.notes.append(value)
+        elif key == "Diet":
+            variant.diet = [diet.strip() for diet in value.split(",")]
+            seen.add(key)
+        elif key in ("Status", "Gluten check", "Description"):
+            setattr(variant, key.lower().replace(" ", "_"), value)
+            seen.add(key)
+        else:
+            variant.problems.append(f"cannot read line '{line[:60]}'")
+    return variants
+
+
+def find_ingredients(ingredients: list[Ingredient], text: str) -> list[int]:
+    """Where text ('butter' or '65 g butter') is used.
+
+    The same line can appear in several groups (dough and filling). Different
+    amounts are ambiguous, because one replacement can't fit both.
+    """
+    def full(ing: Ingredient) -> str:
+        return " ".join(part for part in (ing.amount, ing.unit, ing.name) if part).lower()
+
+    found = [i for i, ing in enumerate(ingredients) if text.lower() in (ing.name.lower(), full(ing))]
+    if not found:
+        raise ValueError(f"no ingredient called '{text}'")
+    if len({full(ingredients[i]) for i in found}) > 1:
+        raise ValueError(f"'{text}' is used with different amounts, add the amount ('65 g butter')")
+    return found
+
+
+def variant_ingredients(recipe: dict, variant: Variant) -> list[tuple[Ingredient, str | None]]:
+    """All ingredients of a version, each with the name of what it replaces (or None)."""
+    result: list[tuple[Ingredient, str | None]] = [(ing, None) for ing in recipe["ingredients"]]
+    for old, new in variant.replace:
+        for index in find_ingredients(recipe["ingredients"], old):
+            if result[index][1]:
+                raise ValueError(f"'{old}' is replaced twice")
+            original = recipe["ingredients"][index]
+            result[index] = (replace(new, group=original.group), original.name)
+    return result
 
 
 def split_frontmatter(text: str) -> tuple[dict, str]:
@@ -120,6 +208,7 @@ def parse_recipe(path: Path) -> dict:
         "h1_count": h1_count,
         "sections": sections,
         "ingredients": ingredients,
+        "variants": parse_variants(sections.get("Variants", [])),
     }
 
 
@@ -218,6 +307,58 @@ def check_sections(recipe: dict) -> list[str]:
     return errors
 
 
+def check_ingredient(ing: Ingredient) -> tuple[list[str], list[str]]:
+    hard, soft = gluten_findings(ing)
+    errors = check_ingredient_format(ing) + hard
+    for link in ing.links:
+        if not (RECIPES_DIR / f"{link}.md").exists():
+            errors.append(f"link target not found: [[{link}]]")
+    return errors, soft
+
+
+def check_step_gluten(steps: list[str]) -> list[str]:
+    return [
+        f"'{word}' in the instructions: '{step.strip()[:60]}'"
+        for step in steps if not GF_RE.search(step)
+        for word in hard_gluten_words(step)
+    ]
+
+
+def check_variant(recipe: dict, variant: Variant) -> tuple[list[str], list[str]]:
+    fields = SCHEMA["properties"]
+    errors, warnings = list(variant.problems), []
+    if not variant.slug:
+        errors.append("needs a name: '### Vegan'")
+    diets = fields["diet"]["items"]["enum"]
+    if not variant.diet:
+        errors.append("missing line '- Diet: …'")
+    errors += [f"unknown diet '{d}' (allowed: {', '.join(diets)})" for d in variant.diet if d not in diets]
+    for name, value, allowed in [
+        ("Status", variant.status, fields["status"]["enum"]),
+        ("Gluten check", variant.gluten_check, fields["gluten_check"]["enum"]),
+    ]:
+        if value not in allowed:
+            errors.append(f"needs a line '- {name}: …' with one of: {', '.join(allowed)}")
+    if not variant.replace:
+        errors.append("needs at least one line '- Replace: old ingredient → new ingredient'")
+    try:
+        variant_ingredients(recipe, variant)
+    except ValueError as exc:
+        errors.append(str(exc))
+    for _, ing in variant.replace:
+        hard, soft = check_ingredient(ing)
+        errors += hard
+        warnings += soft
+    count = sum(1 for line in recipe["sections"].get("Instructions", []) if STEP_RE.match(line))
+    for number, text in variant.steps.items():
+        if not 1 <= number <= count:
+            errors.append(f"there is no step {number}")
+        if not STEP_FORMAT_RE.match(f"{number}. {text}"):
+            errors.append(f"step must look like '- Step {number}: **Short title** – …'")
+    warnings += check_step_gluten(list(variant.steps.values()))
+    return errors, warnings
+
+
 def validate(path: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -247,19 +388,20 @@ def validate(path: Path) -> tuple[list[str], list[str]]:
         errors.append("no ingredients found under '## Ingredients'")
 
     for ing in recipe["ingredients"]:
-        errors.extend(check_ingredient_format(ing))
-        hard, soft = gluten_findings(ing)
+        hard, soft = check_ingredient(ing)
         errors.extend(hard)
         warnings.extend(soft)
-        for link in ing.links:
-            if not (RECIPES_DIR / f"{link}.md").exists():
-                errors.append(f"link target not found: [[{link}]]")
+    warnings.extend(check_step_gluten(recipe["sections"].get("Instructions", [])))
 
-    for step in recipe["sections"].get("Instructions", []):
-        if GF_RE.search(step):
-            continue
-        for word in hard_gluten_words(step):
-            warnings.append(f"'{word}' in the instructions: '{step.strip()[:60]}'")
+    slugs = [variant.slug for variant in recipe["variants"]]
+    if len(set(slugs)) != len(slugs):
+        errors.append("two versions have the same name")
+    if "Variants" in recipe["sections"] and not slugs:
+        errors.append("'## Variants' is empty, add a version or remove the section")
+    for variant in recipe["variants"]:
+        hard, soft = check_variant(recipe, variant)
+        errors.extend(f"version '{variant.name}': {message}" for message in hard)
+        warnings.extend(f"version '{variant.name}': {message}" for message in soft)
     return errors, warnings
 
 

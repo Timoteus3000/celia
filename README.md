@@ -20,7 +20,7 @@ python scripts/validate.py
 |---|---|
 | `cookbook/recipes/` | One recipe per file, flat structure, categories in front matter |
 | `cookbook/indexes/` | Indexes: A–Z, by category, untested, favorites |
-| `cookbook/templates/` | Recipe template |
+| `cookbook/templates/` | Templates for a recipe and for a version |
 | `cookbook/images/` | Photos, named after the recipe |
 | `schema/` | Format definition: fields, categories, units, gluten warning list |
 | `scripts/validate.py` | Checks all recipes (also runs in GitHub Actions) |
@@ -32,5 +32,6 @@ python scripts/validate.py
 
 - `status`: `untested` → `tested` → `favorite`
 - `gluten_check`: `pending` → `passed` (set only after verifying the ingredients yourself)
-- Only recipes that are `tested` or `favorite` and `passed` appear on the website
+- Versions for other diets (`## Variants`, insert the `variant` template) have their own `Status` and `Gluten check`
+- Only recipes and versions that are `tested` or `favorite` and `passed` appear on the website
 - `source`: `own`, `ai`, `web`, `book`, `family`
