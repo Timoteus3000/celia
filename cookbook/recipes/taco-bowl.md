@@ -15,9 +15,9 @@ source_detail: ""
 ai_model: claude-opus-5-5
 status: tested
 gluten_check: passed
-image: ""
+images: []
 created: 2026-11-06
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Taco Bowl
@@ -56,7 +56,7 @@ updated: 2026-12-25
 ## Variants
 
 ### Vegan
-- Diet: vegan, vegetarian, lactose-free, egg-free
+- Diet: vegan, vegetarian, lactose-free, egg-free, nut-free
 - Status: tested
 - Gluten check: passed
 - Description: Bowls with spiced plant-based mince, black beans, tomatoes and basmati rice – great for meal prep.

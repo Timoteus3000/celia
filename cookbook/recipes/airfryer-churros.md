@@ -14,9 +14,9 @@ source: own
 source_detail: "Adapted from the official Schär recipe, modified for Airfryer preparation."
 status: tested
 gluten_check: passed
-image: ""
+images: []
 created: 2026-11-16
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Airfryer Churros

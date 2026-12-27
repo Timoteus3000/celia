@@ -14,7 +14,7 @@ source: own
 source_detail: ""
 status: untested
 gluten_check: pending
-image: ""
+images: []
 created: {{date:YYYY-MM-DD}}
 updated: {{date:YYYY-MM-DD}}
 ---

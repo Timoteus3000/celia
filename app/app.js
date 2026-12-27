@@ -64,8 +64,25 @@ const store = {
 
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
-const image = (recipe, props = {}) =>
-  recipe.image && h("img", { src: `images/${encodeURIComponent(recipe.image)}`, alt: "", ...props });
+/** A photo that can't be loaded (e.g. offline) disappears instead of leaving a gap. */
+const photo = (src, props) => h("img", { ...props, src, onerror: (event) => event.target.remove() });
+
+/** The cover, as a small preview made by the build script. */
+const preview = ({ images: [cover] = [] }) =>
+  cover && photo(`images/small/${encodeURIComponent(cover)}`, { alt: "", loading: "lazy" });
+
+/** All photos. Several of them scroll sideways. */
+function gallery({ title, images = [] }) {
+  if (!images.length) return null;
+  const photos = images.map((name, i) =>
+    photo(`images/${encodeURIComponent(name)}`, {
+      alt: images.length > 1 ? `${title}, photo ${i + 1} of ${images.length}` : title,
+      loading: i ? "lazy" : "eager",
+    }));
+  return photos.length > 1
+    ? h("div", { className: "photos several", role: "group", "aria-label": "Photos", tabIndex: 0 }, photos)
+    : h("div", { className: "photos" }, photos);
+}
 
 // --- Data ----------------------------------------------------------------
 
@@ -166,7 +183,7 @@ function card(recipe) {
   const time = totalTime(recipe);
   return h("li", {},
     h("a", { className: "card", href: `#/recipe/${recipe.path}` },
-      image(recipe, { loading: "lazy" }),
+      preview(recipe),
       h("div", { className: "card-text" },
         h("span", { className: "category" }, state.data.categories[recipe.category]),
         h("h2", {}, recipe.title),
@@ -414,7 +431,7 @@ function recipePage(recipe) {
       recipe.description && h("p", { className: "lead" }, recipe.description),
       versionPicker(recipe),
       toolbar(recipe),
-      image(recipe, { className: "photo" }),
+      gallery(recipe),
       h("dl", { className: "facts" }, facts.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value)))),
       h("div", { className: "columns" },
         ingredientPanel(recipe),

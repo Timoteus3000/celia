@@ -11,7 +11,7 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 - `cookbook/recipes/` – one recipe per file, flat, no subfolders. Categories live in frontmatter, never in folders.
 - `cookbook/templates/recipe.md` – the canonical recipe template. Follow it exactly.
 - `cookbook/templates/variant.md` – the template for one version (`## Variants`).
-- `cookbook/images/` – photos, named after the recipe file (`cinnamon-rolls.jpg`), max. ~300 KB.
+- `cookbook/images/` – photos, named after the recipe file (`cinnamon-rolls.jpg`, `cinnamon-rolls-2.jpg`), about 150 KB each. Only add them with `scripts/add_photo.py`.
 - `cookbook/indexes/` – Obsidian overview notes (Dataview queries). Don't edit unless asked.
 - `cookbook/.obsidian/` – Obsidian settings. Never edit.
 - `schema/` – source of truth for the format:
@@ -20,13 +20,14 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - `units.yml` – allowed units
   - `gluten-flags.yml` – ingredients that contain gluten or need a "gluten-free" label
 - `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
+- `scripts/add_photo.py` – `python scripts/add_photo.py <recipe> <photo> …` shrinks photos, removes location and camera data and adds them to the recipe. Never commit an original photo: the repo is public.
 - `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` are published, and each version needs both itself; never loosen this rule.
 - `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. `scripts/test_site.py` tests it in a real browser. See `app/README.md`.
 
 ## Recipe format
 
 - **Filename**: lowercase ASCII kebab-case slug of the title (`cheese-noodles.md`, `apple-streusel-cake.md`). Leave "gluten-free" out of titles and filenames, since every recipe here is. The filename is the recipe's permanent ID; don't rename files without asking.
-- **Frontmatter**: only fields from `schema/recipe.schema.json`. Times are integers in minutes. `category` must be a slug from `categories.yml`. Tags are lowercase ASCII, no spaces, hyphens allowed.
+- **Frontmatter**: only fields from `schema/recipe.schema.json`. Times are integers in minutes. `category` must be a slug from `categories.yml`. `images` lists up to 5 photos, the first one is the cover. Tags are lowercase ASCII, no spaces, hyphens allowed.
 - **Body**, in this order:
   1. `# <title>` – must match the `title` field exactly.
   2. `## Ingredients` – a bullet list. Optional `### Subgroup` headings (e.g. `### Dough`, `### Filling`).

@@ -375,12 +375,13 @@ def validate(path: Path) -> tuple[list[str], list[str]]:
         errors.append(f"{where}: {err.message}")
     if meta.get("category") and meta["category"] not in CATEGORIES:
         errors.append(f"unknown category '{meta['category']}' (see schema/categories.yml)")
-    if meta.get("image"):
-        image = IMAGES_DIR / meta["image"]
-        if not image.exists():
-            errors.append(f"image not found: cookbook/images/{meta['image']}")
+    images = meta.get("images")
+    for name in images if isinstance(images, list) else []:
+        image = IMAGES_DIR / str(name)
+        if not image.is_file():
+            errors.append(f"image not found: cookbook/images/{name}")
         elif image.stat().st_size > MAX_IMAGE_BYTES:
-            warnings.append(f"image is {image.stat().st_size // 1024} KB, keep it under 300 KB")
+            warnings.append(f"{name} is {image.stat().st_size // 1024} KB, add photos with scripts/add_photo.py")
     if recipe["h1"] != meta.get("title"):
         errors.append(f"'# {recipe['h1']}' must match title '{meta.get('title')}'")
     errors.extend(check_sections(recipe))

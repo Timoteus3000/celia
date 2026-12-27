@@ -212,7 +212,10 @@ a.chip { display: inline-flex; align-items: center; color: inherit; text-decorat
 .back:hover { text-decoration: underline; }
 article h1 { margin: .25rem 0 .75rem; }
 .lead { max-width: 65ch; margin: 0 0 1.5rem; color: var(--muted); font-size: 1.05rem; }
-.photo { display: block; width: 100%; max-height: 26rem; margin-bottom: 1.5rem; border-radius: 1rem; object-fit: cover; }
+.photos img { display: block; width: 100%; max-height: 26rem; margin-bottom: 1.5rem; border-radius: 1rem; object-fit: cover; }
+.photos.several { display: flex; gap: .75rem; margin-bottom: 1rem; padding-bottom: .5rem; overflow-x: auto; scroll-snap-type: x proximity; }
+/* Not the full width, so the next photo peeks in and shows that there is more. */
+.photos.several img { flex: 0 0 min(85%, 30rem); width: auto; min-width: 0; margin: 0; aspect-ratio: 4 / 3; scroll-snap-align: start; }
 
 .facts { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0 0 2rem; }
 .facts dt { color: var(--muted); font-size: .85rem; }
@@ -284,7 +287,7 @@ article h1 { margin: .25rem 0 .75rem; }
 @media print {
   :root { --background: #fff; font-size: 9.5pt; }
   body { line-height: 1.4; }
-  .bar, .back, .versions, .toolbar, .clear, .stale, .photo, .version { display: none !important; }
+  .bar, .back, .versions, .toolbar, .clear, .stale, .photos, .version { display: none !important; }
   .top { position: static; }
   .reminder { padding: 0 0 .5rem; background: none; color: #000; }
   main { padding: 0; }

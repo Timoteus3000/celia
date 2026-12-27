@@ -14,6 +14,14 @@ pip install -r scripts/requirements.txt
 python scripts/validate.py
 ```
 
+5. Add up to 5 photos to a recipe. The script makes small copies, removes the location, and leaves your originals alone:
+
+```bash
+python scripts/add_photo.py apple-cake "C:/path/to/photo.jpg"
+```
+
+The first photo is the cover. To change the order, edit `images` in the recipe.
+
 ## Structure
 
 | Path | Contents |
@@ -24,6 +32,7 @@ python scripts/validate.py
 | `cookbook/images/` | Photos, named after the recipe |
 | `schema/` | Format definition: fields, categories, units, gluten warning list |
 | `scripts/validate.py` | Checks all recipes (also runs in GitHub Actions) |
+| `scripts/add_photo.py` | Shrinks photos and adds them to a recipe |
 | `scripts/build_site.py` | Builds the website from the recipes |
 | `app/` | The website (search, offline mode, installable), see [app/README.md](app/README.md) |
 | `CLAUDE.md` | Instructions for Claude and other agents |

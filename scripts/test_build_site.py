@@ -2,7 +2,9 @@
 import shutil
 
 import pytest
+from PIL import Image
 
+import build_site
 from build_site import APP_DIR, NOT_PUBLISHED, build_data, is_published, parse_notes, parse_steps, stamp_version
 from validate import parse_recipe
 
@@ -94,6 +96,14 @@ def test_version_only_changes_with_the_app_files(tmp_path):
         versions.append(stamp_version(dist))
         assert f'APP_VERSION = "{versions[-1]}"' in (dist / "app.js").read_text(encoding="utf-8")
     assert versions[0] == versions[1] != versions[2]
+
+
+def test_photos_get_a_preview(tmp_path, monkeypatch):
+    monkeypatch.setattr(build_site, "IMAGES_DIR", tmp_path)
+    Image.new("RGB", (900, 1200), "green").save(tmp_path / "bread.jpg")
+    build_site.copy_images(["bread.jpg"], tmp_path / "dist" / "images")
+    assert (tmp_path / "dist/images/bread.jpg").read_bytes() == (tmp_path / "bread.jpg").read_bytes()
+    assert Image.open(tmp_path / "dist/images/small/bread.jpg").size == build_site.PREVIEW_SIZE
 
 
 VERSIONS = """## Variants

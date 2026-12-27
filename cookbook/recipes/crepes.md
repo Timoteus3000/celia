@@ -15,9 +15,9 @@ source_detail: ""
 ai_model: claude-opus-5-6
 status: tested
 gluten_check: passed
-image: ""
+images: []
 created: 2026-12-20
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Crepes

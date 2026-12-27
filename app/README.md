@@ -8,6 +8,8 @@ On every push to `main`, GitHub Actions validates all recipes, runs `scripts/bui
 
 Only recipes with `status: tested` or `favorite` **and** `gluten_check: passed` are published. Versions for other diets (`## Variants`) need both themselves. The diet filter opens the first version that meets all selected diets.
 
+Photos are copied to `images/`, and the script makes a small preview of each for the start page (`images/small/`). For offline use, a phone keeps the 200 previews and 50 photos it loaded last (`PHOTO_CACHES` in `sw.js`).
+
 The script also writes an app version into `app.js`: an ID made from the files in this folder. There is nothing to maintain. If it has changed when someone returns to an open app, the app reloads itself once to get the new code. New recipes don't change it.
 
 One-time setup: GitHub repo → Settings → Pages → Source → **GitHub Actions**.

@@ -10,6 +10,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from build_site import build
@@ -36,11 +37,12 @@ DATA = {
     "recipes": [
         recipe("crepes", "Crêpes", "dessert", ["vegetarian"], [
             {"amount": "2-3", "name": "eggs", "note": "size L"}, {"amount": "30", "unit": "g", "name": "butter"}],
+            images=["crepes.jpg", "crepes-2.jpg", "missing.jpg"],
             variants=[
                 version("egg-free", "Egg-free", ["vegetarian", "egg-free"], "Egg powder", "eggs"),
                 version("lactose-free", "Lactose-free", ["vegetarian", "lactose-free"], "Margarine", "butter"),
             ]),
-        recipe("curry", "Curry", "main", ["vegan"], [{"amount": "1", "unit": "can", "name": "chickpeas"}]),
+        recipe("curry", "Curry", "main", ["vegan"], [{"amount": "1", "unit": "can", "name": "chickpeas"}], images=["curry.jpg"]),
         recipe("steak", "Steak", "main", ["lactose-free"], [{"amount": "2", "name": "steaks"}]),
     ],
 }
@@ -70,6 +72,9 @@ def site(tmp_path_factory):
     folder = tmp_path_factory.mktemp("site") / "dist"
     DATA["app"] = build(folder)["app"]
     (folder / "recipes.json").write_text(json.dumps(DATA), encoding="utf-8")
+    for name in ("crepes.jpg", "crepes-2.jpg", "curry.jpg"):
+        for target in (folder / "images", folder / "images" / "small"):
+            Image.new("RGB", (400, 600), "orange").save(target / name)
     server, url = serve(folder)
     yield url
     server.shutdown()
@@ -285,6 +290,42 @@ def test_offline(open_page, site):
     page.reload()
     expect(page.locator("h1")).to_have_text("Crêpes")
     expect(page.locator(".stale")).to_be_visible()
+
+
+def test_photos(open_page, site):
+    page = open_page(site, viewport={"width": 390, "height": 800})
+    covers = page.locator(".card img")
+    expect(covers).to_have_count(2)  # the steak has none
+    assert covers.evaluate_all("all => all.every((img) => img.src.includes('/images/small/'))")
+
+    page.goto(f"{site}#/recipe/crepes")
+    group = page.get_by_role("group", name="Photos")
+    expect(group.get_by_role("img", name="Crêpes, photo 1 of 3")).to_be_visible()
+    group.evaluate("el => { el.scrollLeft = el.scrollWidth; }")
+    expect(group.get_by_role("img")).to_have_count(2)  # the missing one is gone
+    first, second = group.get_by_role("img").all()
+    assert group.evaluate("el => el.scrollWidth > el.clientWidth")
+    assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+    assert first.evaluate("img => img.clientWidth") > 250
+
+    page.goto(f"{site}#/recipe/curry")
+    expect(page.get_by_role("img", name="Curry", exact=True)).to_be_visible()
+    expect(group).to_have_count(0)
+
+
+def test_only_recent_photos_are_kept_offline(open_page, site):
+    page = open_page(f"{site}#/recipe/crepes", service_workers="allow")
+    wait_until(page, "navigator.serviceWorker.controller")
+    kept = page.evaluate("""async () => {
+        const urls = (folder, count) => Array.from({ length: count }, (_, i) => `images/${folder}curry.jpg?${i}`);
+        for (const url of [...urls("small/", 205), ...urls("", 55), "images/curry.jpg?10"]) await fetch(url);
+        const list = async (name) => (await (await caches.open(name)).keys()).map((key) => key.url.split("?")[1]);
+        return [await list("celia-previews"), await list("celia-photos"), await list("celia-v1")];
+    }""")
+    assert kept[0] == [str(i) for i in range(5, 205)]
+    assert kept[1] == [str(i) for i in range(5, 55) if i != 10] + ["10"]  # seen again, so it moves to the end
+    page.context.set_offline(True)
+    assert page.evaluate("fetch('images/curry.jpg?54').then((r) => r.ok)")
 
 
 def test_real_recipes_fit_on_a_small_phone(open_page, tmp_path):

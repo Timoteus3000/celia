@@ -15,9 +15,9 @@ source_detail: ""
 ai_model: claude-opus-5-5
 status: untested
 gluten_check: pending
-image: ""
+images: []
 created: 2026-11-05
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Cinnamon Rolls

@@ -31,7 +31,13 @@
     "status": { "enum": ["untested", "tested", "favorite"] },
     "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
     "gluten_check": { "enum": ["pending", "passed"] },
-    "image": { "type": "string", "description": "Filename in cookbook/images/" },
+    "images": {
+      "type": "array",
+      "description": "Filenames in cookbook/images/, the first one is the cover. Add them with scripts/add_photo.py",
+      "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.jpg$" },
+      "maxItems": 5,
+      "uniqueItems": true
+    },
     "created": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
     "updated": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
     "aliases": { "type": "array", "items": { "type": "string" } },

@@ -14,6 +14,9 @@ import shutil
 import sys
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
+from add_photo import open_photo, to_jpeg
 from validate import (
     CATEGORIES, IMAGES_DIR, RECIPES_DIR, ROOT, WIKILINK_RE, Ingredient, Variant, parse_recipe, validate,
     variant_ingredients,
@@ -22,13 +25,14 @@ from validate import (
 APP_DIR = ROOT / "app"
 DIST_DIR = APP_DIR / "dist"
 VERSION_LINE = 'const APP_VERSION = "dev";'  # in app.js
+PREVIEW_SIZE = (640, 360)  # 16:9, like the cards in style.css
 NOT_PUBLISHED = shutil.ignore_patterns("dist", "README.md", "recipes.json")
 
 STEP_RE = re.compile(r"^\d+\. \*\*([^*]+)\*\* – (.*)$")
 META_FIELDS = [
     "title", "description", "category", "tags", "servings", "servings_unit",
     "prep_time", "cook_time", "rest_time", "difficulty", "diet", "source",
-    "source_detail", "image", "updated",
+    "source_detail", "images", "updated",
 ]
 
 
@@ -129,6 +133,15 @@ def stamp_version(dist: Path) -> str:
     return version
 
 
+def copy_images(names: list[str], target: Path) -> None:
+    """Copy the photos and make a small preview of each for the start page."""
+    (target / "small").mkdir(parents=True)
+    for name in names:
+        shutil.copy2(IMAGES_DIR / name, target / name)
+        preview = ImageOps.fit(open_photo(IMAGES_DIR / name), PREVIEW_SIZE, Image.Resampling.LANCZOS)
+        (target / "small" / name).write_bytes(to_jpeg(preview, quality=75))
+
+
 def build(dist: Path) -> dict:
     """Write the complete website to dist and return the published data."""
     data = build_data([parse_recipe(path) for path in sorted(RECIPES_DIR.glob("*.md"))])
@@ -139,11 +152,7 @@ def build(dist: Path) -> dict:
     (dist / "recipes.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
-    images = [r["image"] for r in data["recipes"] if "image" in r]
-    if images:
-        (dist / "images").mkdir()
-        for image in images:
-            shutil.copy2(IMAGES_DIR / image, dist / "images" / image)
+    copy_images([name for r in data["recipes"] for name in r.get("images", [])], dist / "images")
     return data
 
 

@@ -21,9 +21,9 @@ source_detail: ""
 ai_model: claude-opus-5-5
 status: tested
 gluten_check: passed
-image: ""
+images: []
 created: 2026-11-06
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # High-Protein Morning Smoothie
