@@ -1,7 +1,9 @@
 """Tests for the reference parser and the gluten check. Run: python -m pytest scripts"""
 import pytest
 
-from validate import check_ingredient_format, gluten_findings, parse_ingredient, validate
+from validate import (
+    check_ingredient, check_ingredient_format, check_marks, gluten_findings, parse_ingredient, unmarked_amounts, validate,
+)
 
 
 @pytest.mark.parametrize(
@@ -175,3 +177,24 @@ def test_broken_versions(tmp_path, text, message):
 def test_unlabeled_replacement_is_warning(tmp_path):
     _, warnings = version_messages(tmp_path, "### A\n" + VERSION + "- Replace: eggs → 50 g flour")
     assert any("labeled gluten-free" in w for w in warnings)
+
+
+@pytest.mark.parametrize("text", ["Add {500} ml.", "{½} tsp", "{1/3} tsp", "{3-4} batches", "10 minutes"])
+def test_marked_amounts_ok(text):
+    assert check_marks(text) == []
+
+
+@pytest.mark.parametrize("text", ["{500 ml}", "{3–4} batches", "{} g", "{500 ml", "500} ml", "{1,5} g"])
+def test_broken_marks_are_errors(text):
+    assert check_marks(text)
+
+
+def test_marks_in_the_name_are_errors():
+    assert check_ingredient(parse_ingredient("5 g about {2} salt"))[0]
+    assert not check_ingredient(parse_ingredient("5 g salt, about {1} tsp"))[0]
+
+
+def test_unmarked_amounts_are_found():
+    ingredients = [parse_ingredient(text) for text in ("65 g butter", "2-3 tbsp oil", "3 eggs", "1.5 g salt")]
+    assert len(unmarked_amounts(["Add 65 g butter and 2-3 tbsp oil"], ingredients)) == 2
+    assert unmarked_amounts(["Add {65} g, 165 g, 65 glasses, 3 eggs, 11.5 g"], ingredients) == []

@@ -21,7 +21,7 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - `gluten-flags.yml` – ingredients that contain gluten or need a "gluten-free" label
 - `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
 - `scripts/add_photo.py` – `python scripts/add_photo.py <recipe> <photo> …` shrinks photos, removes location and camera data and adds them to the recipe. Never commit an original photo: the repo is public.
-- `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` are published, and each version needs both itself; never loosen this rule.
+- `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` go into `recipes`, and each version needs both itself. All others go into `unchecked` / `unchecked_variants`: the app hides them by default and always shows them with a warning. Never mix the two or remove a warning.
 - `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. `scripts/test_site.py` tests it in a real browser. See `app/README.md`.
 
 ## Recipe format
@@ -38,7 +38,9 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - amount: `240`, `1.5`, `½`, `1/2`, or a range `2-3` (hyphen); omit for "to taste" items. Use a decimal point, never a comma (the comma starts the note), and no mixed numbers (`1.5`, not `1 ½`)
   - unit: only from `units.yml`, singular (`2 slice`, not `2 slices`); omit for countable items (`- 2 eggs`)
   - examples: `- 360 g gluten-free flour blend for bread`, `- 1 egg, size M`, `- Salt, to taste`
+  - amounts in the note that depend on the portions go in `{}`: `- 260 g black beans, about {1} can`
   - links to base recipes are allowed: `- 500 g [[bread-flour-blend|Bread flour blend]]`
+- **Amounts in steps**: put every number that depends on the portions in `{}`, without the unit, so the app can recalculate it: `Add {500} ml water and divide between {4} bowls`. Don't mark times, temperatures, sizes, stove levels or amounts per portion. Not allowed in `## Notes`, `- Note:` or descriptions, which are never recalculated.
 - **Versions** (`## Variants`): one `### <name>` per version (`### Vegan`). It stores only the differences to the original, one per line. Template: `cookbook/templates/variant.md`.
   - Required: `- Diet: …` (all diets the version meets, comma-separated), `- Status: …`, `- Gluten check: …` and at least one `- Replace: <old ingredient> → <new ingredient line>`.
   - The old ingredient is its name without the note (`eggs`). If it is used with different amounts, add the amount (`65 g butter`). Every replaced line shows the full new line, including the amount.

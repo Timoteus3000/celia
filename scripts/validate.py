@@ -4,10 +4,10 @@
 Errors (exit code 1): broken frontmatter, unknown category or unit, missing or
 unknown sections, wrong section order, badly formatted steps, title mismatch,
 duplicate titles, unreadable amounts, ingredients that always contain gluten,
-broken versions (## Variants).
+broken versions (## Variants), broken {amounts}.
 Warnings: ingredients that are only safe as labeled gluten-free products,
 labeled products whose name normally means gluten, gluten words in the
-instructions, oversized images.
+instructions, amounts in steps without {}, oversized images.
 
 parse_recipe() and parse_ingredient() double as the reference parser for the app.
 """
@@ -41,6 +41,7 @@ GLUTEN = load_yaml("gluten-flags.yml")
 FILENAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*\.md$")
 NUM = r"(?:\d+(?:\.\d+)?|\d+/\d+|[½¼¾⅓⅔])"
 AMOUNT_RE = re.compile(rf"^{NUM}(?:-{NUM})?$")
+MARK_RE = re.compile(r"\{([^{}]*)\}")  # an amount in a step or ingredient note that the app can recalculate
 WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")
 STEP_RE = re.compile(r"^\d+\. ")
 STEP_FORMAT_RE = re.compile(r"^\d+\. \*\*[^*]+\*\* – \S")
@@ -309,7 +310,8 @@ def check_sections(recipe: dict) -> list[str]:
 
 def check_ingredient(ing: Ingredient) -> tuple[list[str], list[str]]:
     hard, soft = gluten_findings(ing)
-    errors = check_ingredient_format(ing) + hard
+    errors = check_ingredient_format(ing) + hard + check_marks(ing.note or "")
+    errors += check_no_marks("the name of an ingredient", [ing.name])
     for link in ing.links:
         if not (RECIPES_DIR / f"{link}.md").exists():
             errors.append(f"link target not found: [[{link}]]")
@@ -321,6 +323,28 @@ def check_step_gluten(steps: list[str]) -> list[str]:
         f"'{word}' in the instructions: '{step.strip()[:60]}'"
         for step in steps if not GF_RE.search(step)
         for word in hard_gluten_words(step)
+    ]
+
+
+def check_marks(text: str) -> list[str]:
+    """Marked amounts look like '{500} ml': only the number is in the brackets."""
+    errors = [f"write '{{500}} ml', not '{{{mark}}}'" for mark in MARK_RE.findall(text) if not AMOUNT_RE.match(mark)]
+    if re.search(r"[{}]", MARK_RE.sub("", text)):
+        errors.append(f"curly bracket without a partner in '{text.strip()[:60]}'")
+    return errors
+
+
+def check_no_marks(where: str, texts: list[str]) -> list[str]:
+    return [f"{{}} only works in steps and ingredient notes, not in {where}" for t in texts if re.search(r"[{}]", t)]
+
+
+def unmarked_amounts(steps: list[str], ingredients: list[Ingredient]) -> list[str]:
+    """Steps that repeat the amount of an ingredient without {}, so the app can't recalculate it."""
+    amounts = {(ing.amount, ing.unit) for ing in ingredients if ing.amount and ing.unit}
+    return [
+        f"write '{{{amount}}} {unit}' in the step, so the app can recalculate it: '{step.strip()[:60]}'"
+        for step in steps for amount, unit in sorted(amounts)
+        if re.search(rf"(?<![\w.{{/-]){re.escape(amount)} {re.escape(unit)}\b", step)
     ]
 
 
@@ -342,9 +366,11 @@ def check_variant(recipe: dict, variant: Variant) -> tuple[list[str], list[str]]
     if not variant.replace:
         errors.append("needs at least one line '- Replace: old ingredient → new ingredient'")
     try:
-        variant_ingredients(recipe, variant)
+        ingredients = [ing for ing, _ in variant_ingredients(recipe, variant)]
+        warnings += unmarked_amounts(list(variant.steps.values()), ingredients)
     except ValueError as exc:
         errors.append(str(exc))
+    errors += check_no_marks("notes and descriptions", [*variant.notes, variant.description or ""])
     for _, ing in variant.replace:
         hard, soft = check_ingredient(ing)
         errors += hard
@@ -355,6 +381,7 @@ def check_variant(recipe: dict, variant: Variant) -> tuple[list[str], list[str]]
             errors.append(f"there is no step {number}")
         if not STEP_FORMAT_RE.match(f"{number}. {text}"):
             errors.append(f"step must look like '- Step {number}: **Short title** – …'")
+        errors += check_marks(text)
     warnings += check_step_gluten(list(variant.steps.values()))
     return errors, warnings
 
@@ -392,7 +419,13 @@ def validate(path: Path) -> tuple[list[str], list[str]]:
         hard, soft = check_ingredient(ing)
         errors.extend(hard)
         warnings.extend(soft)
-    warnings.extend(check_step_gluten(recipe["sections"].get("Instructions", [])))
+    steps = recipe["sections"].get("Instructions", [])
+    warnings.extend(check_step_gluten(steps))
+    warnings.extend(unmarked_amounts(steps, recipe["ingredients"]))
+    for step in steps:
+        errors.extend(check_marks(step))
+    errors.extend(check_no_marks("notes and descriptions", [
+        *recipe["sections"].get("Notes", []), str(meta.get("description", "")), str(meta.get("title", ""))]))
 
     slugs = [variant.slug for variant in recipe["variants"]]
     if len(set(slugs)) != len(slugs):

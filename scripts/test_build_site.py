@@ -5,7 +5,7 @@ import pytest
 from PIL import Image
 
 import build_site
-from build_site import APP_DIR, NOT_PUBLISHED, build_data, is_published, parse_notes, parse_steps, stamp_version
+from build_site import APP_DIR, NOT_PUBLISHED, build_data, is_published, missing_checks, parse_notes, parse_steps, stamp_version
 from validate import parse_recipe
 
 RECIPE = """---
@@ -54,14 +54,18 @@ def load(tmp_path, status="tested", gluten_check="passed"):
         ("favorite", "pending", False),
     ],
 )
-def test_only_safe_recipes_are_published(tmp_path, status, gluten_check, published):
+def test_only_safe_recipes_are_published_without_a_warning(tmp_path, status, gluten_check, published):
     recipe = load(tmp_path, status, gluten_check)
+    data = build_data([recipe])
     assert is_published(recipe["meta"]) is published
-    assert len(build_data([recipe])["recipes"]) == int(published)
+    assert len(data["recipes"]) == int(published)
+    assert [(r["untested"], r["gluten_pending"]) for r in data["unchecked"]] == (
+        [] if published else [(status == "untested", gluten_check == "pending")])
 
 
 def test_missing_fields_are_not_published():
     assert not is_published({})
+    assert missing_checks({}) == {"untested": True, "gluten_pending": True}
 
 
 def test_export(tmp_path):
@@ -151,7 +155,9 @@ def test_only_safe_versions_are_published(tmp_path):
         "notes": ["Tastes mild."],
     }]
     assert recipe["steps"][1]["title"] == "Bake"  # the original stays as it is
+    assert [(v["id"], v["untested"], v["gluten_pending"]) for v in recipe["unchecked_variants"]] == [
+        ("not-cooked-yet", True, False), ("not-checked-yet", False, True)]
 
 
-def test_safe_version_of_a_hidden_recipe_stays_hidden(tmp_path):
+def test_safe_version_of_an_unchecked_recipe_is_not_published(tmp_path):
     assert load_versions(tmp_path, gluten_check="pending") == []

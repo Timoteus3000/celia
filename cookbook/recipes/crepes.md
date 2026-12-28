@@ -57,8 +57,8 @@ updated: 2026-12-28
 - Diet: vegetarian, egg-free
 - Status: untested
 - Gluten check: pending
-- Replace: eggs → 30 g 3PAULY Ei-Ersatz, gluten-free, about 6 level tsp, plus 120 ml water
-- Step 1: **Mix the batter** – Stir the egg replacer with the 120 ml water until smooth, then whisk until foamy. Add the sugar, salt, flour mix and about half of the milk and whisk into a smooth, thick batter with no lumps. Then whisk in the remaining milk and the melted butter.
+- Replace: eggs → 30 g 3PAULY Ei-Ersatz, gluten-free, about {6} level tsp, plus {120} ml water
+- Step 1: **Mix the batter** – Stir the egg replacer with the {120} ml water until smooth, then whisk until foamy. Add the sugar, salt, flour mix and about half of the milk and whisk into a smooth, thick batter with no lumps. Then whisk in the remaining milk and the melted butter.
 - Step 6: **Flip** – Wait until the whole edge lifts on its own, loosen it with a thin spatula, flip the crepe carefully and bake for another 30–45 seconds.
 - Note: Without egg the crepes are more fragile. Make them smaller, and add the water for thinning in very small amounts. If they tear, let the batter rest 15 minutes longer.
 - Note: The maker counts 10 g egg replacer plus 40 ml water as one size M egg.

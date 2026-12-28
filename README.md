@@ -42,5 +42,6 @@ The first photo is the cover. To change the order, edit `images` in the recipe.
 - `status`: `untested` → `tested` → `favorite`
 - `gluten_check`: `pending` → `passed` (set only after verifying the ingredients yourself)
 - Versions for other diets (`## Variants`, insert the `variant` template) have their own `Status` and `Gluten check`
-- Only recipes and versions that are `tested` or `favorite` and `passed` appear on the website
+- Recipes and versions that are `tested` or `favorite` and `passed` appear on the website. All others only appear after a tap on "Show untested", with a warning
+- Amounts in steps and ingredient notes are written as `{500} ml`, so the website can recalculate them
 - `source`: `own`, `ai`, `web`, `book`, `family`

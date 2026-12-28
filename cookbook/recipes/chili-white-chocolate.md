@@ -32,12 +32,12 @@ updated: 2026-12-28
 ## Instructions
 
 1. **Prepare the tray** – Line a small tray or flat dish with parchment paper. Make sure the bowl, spatula and all tools are completely dry: even a few drops of water make the chocolate seize.
-2. **Toast the cashews (optional)** – Toast the cashews (50 g) in a dry pan over medium heat for 3–5 minutes, stirring often, until golden. Let them cool completely, then chop them roughly.
-3. **Grind the chili** – Grind half of the chili flakes (½ tsp) to a fine powder in a dry mortar or spice grinder. Let the dust settle before you open the grinder, and don't breathe it in. Keep the other half as flakes for the top.
-4. **Melt two thirds** – Chop the couverture finely. Put about 130 g in a heatproof bowl over a pot of barely simmering water, without the bowl touching the water. Stir until just melted, at about 40 °C and never above 45 °C, because white chocolate burns easily.
-5. **Cool with the rest** – Take the bowl off the pot and dry its bottom. Stir in the remaining 70 g of couverture bit by bit until everything is melted and the chocolate has cooled to 28–29 °C. This gives it shine and snap.
-6. **Season** – Stir in the chili powder and the salt (1 pinch), if using. Wait a minute, then taste: the heat builds slowly. Add more chili only in small pinches.
-7. **Spread and top** – Pour the chocolate onto the parchment paper and spread it about 5 mm thick. Sprinkle the cashews and the remaining chili flakes (½ tsp) on top right away and press the cashews in lightly.
+2. **Toast the cashews (optional)** – Toast the cashews ({50} g) in a dry pan over medium heat for 3–5 minutes, stirring often, until golden. Let them cool completely, then chop them roughly.
+3. **Grind the chili** – Grind half of the chili flakes ({½} tsp) to a fine powder in a dry mortar or spice grinder. Let the dust settle before you open the grinder, and don't breathe it in. Keep the other half as flakes for the top.
+4. **Melt two thirds** – Chop the couverture finely. Put about {130} g in a heatproof bowl over a pot of barely simmering water, without the bowl touching the water. Stir until just melted, at about 40 °C and never above 45 °C, because white chocolate burns easily.
+5. **Cool with the rest** – Take the bowl off the pot and dry its bottom. Stir in the remaining {70} g of couverture bit by bit until everything is melted and the chocolate has cooled to 28–29 °C. This gives it shine and snap.
+6. **Season** – Stir in the chili powder and the salt ({1} pinch), if using. Wait a minute, then taste: the heat builds slowly. Add more chili only in small pinches.
+7. **Spread and top** – Pour the chocolate onto the parchment paper and spread it about 5 mm thick. Sprinkle the cashews and the remaining chili flakes ({½} tsp) on top right away and press the cashews in lightly.
 8. **Set and break** – Let the chocolate set in a cool room for about 60 minutes until firm, then break it into pieces.
 
 ## Notes

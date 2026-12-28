@@ -41,9 +41,23 @@ DATA = {
             variants=[
                 version("egg-free", "Egg-free", ["vegetarian", "egg-free"], "Egg powder", "eggs"),
                 version("lactose-free", "Lactose-free", ["vegetarian", "lactose-free"], "Margarine", "butter"),
+            ],
+            unchecked_variants=[
+                {**version("nut-free", "Nut-free", ["nut-free"], "Seeds", "butter"), "untested": False, "gluten_pending": True},
             ]),
         recipe("curry", "Curry", "main", ["vegan"], [{"amount": "1", "unit": "can", "name": "chickpeas"}], images=["curry.jpg"]),
         recipe("steak", "Steak", "main", ["lactose-free"], [{"amount": "2", "name": "steaks"}]),
+    ],
+    "unchecked": [
+        recipe("goulash", "Goulash", "soup", ["egg-free"], [
+            {"amount": "600", "unit": "g", "name": "beef", "note": "about {1.5} packs"},
+            {"amount": "50-100", "unit": "ml", "name": "water"},
+            {"amount": "1", "unit": "tsp", "name": "paprika"},
+            {"amount": "3", "name": "onions"},
+            {"name": "Salt", "note": "to taste"}],
+            steps=[{"title": "Boil", "text": "Add **{600} g beef** and {½} tsp salt, cook for 10 minutes."}],
+            variants=[version("vegan", "Vegan", ["vegan"], "Tofu", "beef")], source="ai",
+            untested=True, gluten_pending=True),
     ],
 }
 
@@ -139,6 +153,105 @@ def test_filters(open_page, site):
     page.get_by_role("button", name="Vegetarian").click()
     assert titles(page) == ["Crêpes", "Curry"]
     expect(page.locator(".badge")).to_have_count(0)  # the original fits
+
+
+def test_untested_recipes_only_show_on_request(open_page, site):
+    page = open_page(site)
+    toggle = page.get_by_role("button", name="Show untested")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    expect(page.locator(".badge.warn")).to_have_count(0)
+    page.get_by_role("searchbox").fill("goulash")
+    assert titles(page) == []
+    page.get_by_role("searchbox").fill("")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    expect(toggle).to_be_focused()
+    assert titles(page) == ["Crêpes", "Curry", "Goulash", "Steak"]
+    expect(page.locator(".badge.warn")).to_have_text(["Gluten not checked", "Untested"])
+    page.get_by_role("button", name="Nut-free").click()  # only an unchecked version fits
+    expect(page.locator(".badge")).to_have_text(["Nut-free version", "Gluten not checked"])
+    toggle.click()
+    assert titles(page) == ["Crêpes", "Curry", "Steak"]  # the diet nobody else has is gone again
+    page.reload()
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+
+
+def test_unchecked_recipe_warns(open_page, site):
+    page = open_page(f"{site}#/recipe/crepes")
+    warning = page.get_by_role("note")
+    expect(warning).to_have_count(0)
+    picker = page.get_by_role("navigation", name="Version").get_by_role("link")
+    expect(picker).to_have_text(["Original", "Egg-free", "Lactose-free"])
+    page.goto(f"{site}#/recipe/crepes/nut-free")  # e.g. from a shared link
+    expect(warning).to_contain_text("Gluten not checked.")
+    expect(warning).not_to_contain_text("Untested")
+    page.goto(f"{site}#/recipe/goulash")
+    expect(warning).to_contain_text("Untested.")
+    expect(page.locator(".source")).not_to_contain_text("tested")
+    page.goto(f"{site}#/recipe/goulash/vegan")  # as unchecked as its original
+    expect(warning).to_contain_text("Gluten not checked.")
+    page.emulate_media(media="print")
+    expect(warning).to_be_visible()
+
+
+def ingredients(page):
+    return page.locator(".ingredients li").all_inner_texts()
+
+
+def test_portions(open_page, site):
+    page = open_page(f"{site}#/recipe/goulash")
+    original = ["600 g beef, about 1.5 packs", "50–100 ml water", "1 tsp paprika", "3 onions", "Salt, to taste"]
+    assert ingredients(page) == original
+    expect(page.locator(".steps p")).to_have_text("Add 600 g beef and ½ tsp salt, cook for 10 minutes.")
+    page.get_by_role("button", name="More servings").click()
+    portions = page.get_by_label("Number of servings")
+    expect(portions).to_have_value("5")
+    assert ingredients(page) == [
+        "750 g beef, about 1.88 packs", "62.5–125 ml water", "1.25 tsp paprika", "3.75 onions", "Salt, to taste"]
+    expect(page.locator(".steps p")).to_have_text("Add 750 g beef and 0.63 tsp salt, cook for 10 minutes.")
+    expect(page.locator(".steps strong")).to_have_text("750 g beef")
+    expect(page.locator(".facts dd").first).to_have_text("5 servings")
+    portions.fill("1")
+    expect(page.get_by_role("button", name="Fewer servings")).to_be_disabled()
+    for wrong in ("", "0", "-2", "abc"):  # keeps the last amount
+        portions.fill(wrong)
+        expect(portions).to_have_attribute("aria-invalid", "true")
+        assert ingredients(page)[0] == "150 g beef, about 0.38 packs"
+    portions.blur()
+    expect(portions).to_have_value("1")
+    page.get_by_role("button", name="Reset amounts").click()
+    assert ingredients(page) == original
+    expect(page.get_by_text("Calculated for")).to_have_count(0)
+
+
+def test_amount_you_have(open_page, site):
+    page = open_page(f"{site}#/recipe/goulash")
+    page.get_by_text("I have a different amount").click()
+    select, have = page.get_by_label("Ingredient", exact=True), page.get_by_label("Amount you have")
+    assert select.locator("option").all_inner_texts() == ["beef", "paprika", "onions"]  # no range, no "to taste"
+    have.fill("1900")
+    assert ingredients(page) == [
+        "1900 g beef, about 4.75 packs", "158.33–316.67 ml water", "3.17 tsp paprika", "9.5 onions", "Salt, to taste"]
+    expect(page.get_by_text("Calculated for 12.67 servings (original: 4)")).to_be_visible()
+    page.get_by_role("button", name="Round amounts").click()
+    assert ingredients(page) == [
+        "1900 g beef, about 5 packs", "160–315 ml water", "3 tsp paprika", "9.5 onions", "Salt, to taste"]
+    page.reload()  # both choices are kept, also in the other versions
+    assert ingredients(page)[2] == "3 tsp paprika"
+    page.goto(f"{site}#/recipe/goulash/vegan")
+    expect(page.get_by_text("Calculated for 12.67 servings")).to_be_visible()
+    page.goto(f"{site}#/recipe/goulash")
+    page.get_by_role("button", name="Fewer servings").click()
+    expect(page.get_by_label("Number of servings")).to_have_value("12")
+    page.get_by_text("I have a different amount").click()
+    expect(have).to_have_value("1800")
+    for typed in ("1.900", "1,900", "1900,0"):
+        have.fill(typed)
+        assert ingredients(page)[0].startswith("1900 g")
+    select.select_option("onions")
+    expect(have).to_have_value("9.5")
+    have.fill("4,5")
+    assert ingredients(page)[0].startswith("900 g")
 
 
 def test_versions(open_page, site):
@@ -334,10 +447,15 @@ def test_real_recipes_fit_on_a_small_phone(open_page, tmp_path):
     page = open_page(url, viewport={"width": 320, "height": 640})
     too_wide = "document.documentElement.scrollWidth > document.documentElement.clientWidth"
     assert len(titles(page)) == len(data["recipes"])
+    page.get_by_role("button", name="Show untested").click()
+    assert len(titles(page)) == len(data["recipes"] + data["unchecked"])
     assert not page.evaluate(too_wide)
-    for item in data["recipes"]:
+    for item in data["recipes"] + data["unchecked"]:
         page.goto(f"{url}#/recipe/{item['slug']}")
         expect(page.locator("h1")).to_have_text(item["title"])
         expect(page.locator(".steps li")).to_have_count(len(item["steps"]))
+        page.get_by_role("button", name="More").click()
+        page.get_by_text("I have a different amount").click()
+        expect(page.locator("article")).not_to_contain_text("{")
         assert not page.evaluate(too_wide), item["slug"]
     server.shutdown()

@@ -5,7 +5,7 @@ const REFRESH_AFTER_MS = 60_000;
 const main = document.getElementById("main");
 const state = {
   data: null, json: "", stale: false, loadedAt: 0,
-  query: "", category: "", diets: new Set(), listScroll: 0,
+  query: "", category: "", diets: new Set(), showUnchecked: false, listScroll: 0,
 };
 
 const DIETS = ["vegetarian", "vegan", "lactose-free", "egg-free", "nut-free"];
@@ -21,7 +21,7 @@ function h(tag, props = {}, ...children) {
     else if (key in el) el[key] = value;
     else el.setAttribute(key, value);
   }
-  el.append(...children.flat().filter((child) => child != null && child !== ""));
+  el.append(...children.flat().filter((child) => child != null && child !== "" && child !== false));
   return el;
 }
 
@@ -31,9 +31,12 @@ const fullTitle = (r) => (r.version ? `${r.title} – ${r.version}` : r.title);
 /** Lowercase and drop accents, so "crepe" finds "crêpe". */
 const normalize = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Turn **bold** into <strong>. */
-const inline = (text) =>
-  text.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? h("strong", {}, part) : part));
+/** Turn **bold** into <strong> and, with a calculator, {500} into an amount that adjusts. */
+const inline = (text, calc) =>
+  text.split(/\*\*(.+?)\*\*/).flatMap((part, i) => {
+    const content = calc ? calc.fill(part) : [part];
+    return i % 2 ? h("strong", {}, content) : content;
+  });
 
 const totalTime = (r) => (r.prep_time ?? 0) + (r.cook_time ?? 0) + (r.rest_time ?? 0);
 
@@ -114,10 +117,37 @@ function takeSavedScroll() {
   }
 }
 
-/** A version is a full recipe of its own, with its own diets, ingredients and steps. */
+/**
+ * A version is a full recipe of its own, with its own diets, ingredients and steps.
+ * It is only as well checked as the original it is based on.
+ */
 const makeVersion = (recipe, { id, name, notes, ...changes }) => ({
-  ...recipe, ...changes, version: name, versionNotes: notes, path: `${recipe.slug}/${id}`,
+  ...recipe,
+  ...changes,
+  version: name,
+  versionNotes: notes,
+  path: `${recipe.slug}/${id}`,
+  unchecked: Boolean(recipe.unchecked || changes.unchecked),
+  untested: Boolean(recipe.untested || changes.untested),
+  gluten_pending: Boolean(recipe.gluten_pending || changes.gluten_pending),
 });
+
+/** Put the checked and unchecked recipes into one list. Everything unchecked is marked. */
+function prepare(data) {
+  const mark = (list) => (list ?? []).map((item) => ({ ...item, unchecked: true }));
+  data.recipes = [...data.recipes, ...mark(data.unchecked)].sort((a, b) => a.title.localeCompare(b.title, "en"));
+  for (const recipe of data.recipes) {
+    const variants = [...(recipe.variants ?? []), ...mark(recipe.unchecked_variants)];
+    recipe.versions = [recipe, ...variants.map((variant) => makeVersion(recipe, variant))];
+    recipe.path = recipe.slug;
+    for (const version of recipe.versions) {
+      version.versions = recipe.versions;
+      addIndex(version, data.categories);
+    }
+  }
+}
+
+const isVisible = (version) => state.showUnchecked || !version.unchecked;
 
 function addIndex(version, categories) {
   version.diets = new Set(version.diet);
@@ -145,14 +175,7 @@ async function load() {
     if (json === state.json && stale === state.stale) return;
     const data = JSON.parse(json);
     if (!stale && updateApp(data.app)) return;
-    for (const recipe of data.recipes) {
-      recipe.versions = [recipe, ...(recipe.variants ?? []).map((v) => makeVersion(recipe, v))];
-      recipe.path = recipe.slug;
-      for (const version of recipe.versions) {
-        version.versions = recipe.versions;
-        addIndex(version, data.categories);
-      }
-    }
+    prepare(data);
     Object.assign(state, { data, json, stale });
   } catch (error) {
     console.error(error);
@@ -172,12 +195,20 @@ function search() {
     [...state.diets].every((diet) => r.diets.has(diet)) &&
     words.every((word) => r.searchIndex.includes(word));
   // One card per recipe: the original if it fits, otherwise the first version that fits
-  // completely. Two versions that each fit only half never count.
-  const found = state.data.recipes.map((r) => r.versions.find(matches)).filter(Boolean);
+  // completely. Two versions that each fit only half never count. Checked versions go first.
+  const found = state.data.recipes
+    .map(({ versions }) =>
+      versions.find((r) => !r.unchecked && matches(r)) ?? versions.find((r) => isVisible(r) && matches(r)))
+    .filter(Boolean);
   return words.length ? [...found.filter(inTitle), ...found.filter((r) => !inTitle(r))] : found;
 }
 
 // --- Start page ----------------------------------------------------------
+
+const warningBadges = (recipe) => [
+  recipe.gluten_pending && h("span", { className: "badge warn" }, "Gluten not checked"),
+  recipe.untested && h("span", { className: "badge warn" }, "Untested"),
+].filter(Boolean);
 
 function card(recipe) {
   const time = totalTime(recipe);
@@ -187,7 +218,9 @@ function card(recipe) {
       h("div", { className: "card-text" },
         h("span", { className: "category" }, state.data.categories[recipe.category]),
         h("h2", {}, recipe.title),
-        recipe.version && h("span", { className: "badge" }, `${recipe.version} version`),
+        h("span", { className: "badges" },
+          recipe.version && h("span", { className: "badge" }, `${recipe.version} version`),
+          warningBadges(recipe)),
         recipe.description && h("p", {}, recipe.description),
         h("span", { className: "meta" },
           [time && duration(time), recipe.difficulty && capitalize(recipe.difficulty)].filter(Boolean).join(" · ")),
@@ -199,11 +232,13 @@ function card(recipe) {
 function listPage() {
   const results = h("ul", { className: "cards" });
   const count = h("p", { className: "count", role: "status" });
-  const used = new Set(state.data.recipes.map((r) => r.category));
+  const versions = state.data.recipes.flatMap((r) => r.versions);
+  const visible = versions.filter(isVisible);
+  const used = new Set(visible.map((r) => r.category));
   const categories = [["", "All"], ...Object.entries(state.data.categories).filter(([slug]) => used.has(slug))];
   if (!used.has(state.category)) state.category = "";
 
-  const diets = DIETS.filter((diet) => state.data.recipes.some((r) => r.versions.some((v) => v.diets.has(diet))));
+  const diets = DIETS.filter((diet) => visible.some((r) => r.diets.has(diet)));
   state.diets = new Set(diets.filter((diet) => state.diets.has(diet)));
 
   const chip = (name, onclick) =>
@@ -211,6 +246,16 @@ function listPage() {
   const categoryChips = categories.map(([slug, name]) => chip(name, () => { state.category = slug; }));
   const dietChips = diets.map((diet) =>
     chip(capitalize(diet), () => state.diets.delete(diet) || state.diets.add(diet)));
+  const untested = h("button", {
+    type: "button",
+    className: "chip untested",
+    "aria-pressed": state.showUnchecked,
+    onclick: () => {
+      state.showUnchecked = !state.showUnchecked;
+      render({ keepScroll: true }); // the other filters can change too
+      main.querySelector(".untested").focus({ preventScroll: true });
+    },
+  }, "Show untested");
   const filter = (name, chips) =>
     h("div", { className: "filter", role: "group", "aria-label": name },
       h("span", { className: "filter-name" }, name), chips);
@@ -242,9 +287,169 @@ function listPage() {
     }),
     filter("Category", categoryChips),
     diets.length > 0 && filter("Diet", dietChips),
+    versions.some((r) => r.unchecked) && filter("Status", untested),
     count,
     results,
   ];
+}
+
+// --- Amounts -------------------------------------------------------------
+
+const FACTORS = "celia-amounts"; // saved by recipe, so all its versions use the same
+const ROUND = "celia-round";
+const FRACTIONS = { "½": 1 / 2, "¼": 1 / 4, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3 };
+
+/** "1.5", "½" or "1/2" is one number, "2-3" is two. */
+const parseAmount = (text) => text.split("-").map((part) => {
+  const [top, bottom = 1] = part.split("/");
+  return FRACTIONS[part] ?? top / bottom;
+});
+
+const exact = (value) => String(Number(value.toFixed(value < 0.1 ? 3 : 2)));
+
+/** To a value that is easy to measure, but never to 0. */
+function rounded(value, unit) {
+  let step = value < 1 ? 0.25 : 0.5; // spoons, eggs, cans ...
+  if (unit === "g" || unit === "ml") step = value < 10 ? 0.5 : value < 100 ? 1 : value < 1000 ? 5 : 10;
+  if (unit === "kg" || unit === "l") step = 0.05;
+  return exact(Math.max(step, Math.round(value / step) * step));
+}
+
+/** What someone typed, or null. Accepts "1,5", and "1.900" or "1,900" for whole grams. */
+function parseInput(text, unit) {
+  let number = text.trim();
+  if ((unit === "g" || unit === "ml") && /^[1-9]\d{0,2}([.,]\d{3})+$/.test(number)) number = number.replace(/[.,]/g, "");
+  number = number.replace(",", ".");
+  return /^\d*\.?\d+$/.test(number) && Number(number) > 0 ? Number(number) : null;
+}
+
+/** Keeps every amount on a recipe page in step with the chosen portions. */
+function makeCalculator(recipe) {
+  const saved = store.get(FACTORS, {})[recipe.slug];
+  const listeners = [];
+  const calc = {
+    factor: saved > 0 && Number.isFinite(saved) ? saved : 1,
+    round: store.get(ROUND, false) === true,
+    onChange(listener) {
+      listeners.push(listener);
+      listener();
+    },
+    setFactor(factor) {
+      // Back at the original (e.g. 4 of 4 portions), without rounding errors.
+      calc.factor = Math.abs(factor - 1) < 1e-9 ? 1 : factor;
+      const all = store.get(FACTORS, {});
+      if (calc.factor === 1) delete all[recipe.slug];
+      else all[recipe.slug] = calc.factor;
+      store.set(FACTORS, all);
+      listeners.forEach((listener) => listener());
+    },
+    setRound(round) {
+      calc.round = round;
+      store.set(ROUND, round);
+      listeners.forEach((listener) => listener());
+    },
+    format(text, unit) {
+      if (calc.factor === 1) return text.replace("-", "–");
+      const values = parseAmount(text).map((value) =>
+        (calc.round ? rounded(value * calc.factor, unit) : exact(value * calc.factor)));
+      return [...new Set(values)].join("–");
+    },
+    /** A piece of text that always shows the current amount. */
+    amount(text, unit) {
+      const node = document.createTextNode("");
+      calc.onChange(() => { node.data = calc.format(text, unit); });
+      return node;
+    },
+    /** Replace the marked amounts in "Add {500} ml water". */
+    fill: (text) => text.split(/\{([^{}]+)\}/).map((part, i, parts) =>
+      (i % 2 ? calc.amount(part, parts[i + 1].match(/^ ([a-z]+)/)?.[1]) : part)),
+  };
+  return calc;
+}
+
+/** Choose the portions, or how much of one ingredient there is. */
+function amountPicker(recipe, calc) {
+  const unit = recipe.servings_unit ?? "servings";
+  const portions = () => Number((calc.factor * recipe.servings).toFixed(6));
+
+  /** A number field that follows the calculator, except while someone types in it. */
+  function numberField(label, current, unitOf, apply) {
+    const show = () => {
+      field.value = current();
+      field.removeAttribute("aria-invalid");
+    };
+    const field = h("input", {
+      type: "text",
+      inputMode: "decimal",
+      autocomplete: "off",
+      "aria-label": label,
+      oninput: () => {
+        const value = parseInput(field.value, unitOf());
+        if (value) apply(value);
+        field.setAttribute("aria-invalid", !value);
+      },
+      onblur: show,
+    });
+    calc.onChange(() => { if (document.activeElement !== field) show(); });
+    return { field, show };
+  }
+
+  const { field } = numberField(`Number of ${unit}`, () => exact(portions()), () => null,
+    (value) => calc.setFactor(value / recipe.servings));
+  const step = (name, label, next) => h("button", {
+    type: "button", className: "chip", "aria-label": label, onclick: () => calc.setFactor(next() / recipe.servings),
+  }, name);
+  const less = step("−", `Fewer ${unit}`, () => Math.ceil(portions()) - 1);
+  const more = step("+", `More ${unit}`, () => Math.floor(portions()) + 1);
+  calc.onChange(() => { less.disabled = portions() <= 1; });
+
+  // Ranges and "to taste" are too vague to calculate from.
+  const usable = recipe.ingredients.filter((item) => item.amount && !item.amount.includes("-"));
+  const twice = (item) => usable.filter((other) => other.name === item.name).length > 1;
+  let have = "";
+  if (usable.length) {
+    const item = () => usable[select.selectedIndex];
+    const base = () => parseAmount(item().amount)[0];
+    const unitName = h("span", {});
+    const select = h("select", { "aria-label": "Ingredient" }, usable.map((entry) =>
+      h("option", {}, twice(entry) && entry.group ? `${entry.name} (${entry.group})` : entry.name)));
+    const amount = numberField("Amount you have", () => exact(base() * calc.factor), () => item().unit,
+      (value) => calc.setFactor(value / base()));
+    const choose = () => {
+      unitName.textContent = item().unit ?? "";
+      amount.show();
+    };
+    select.addEventListener("change", choose);
+    choose();
+    have = h("details", {},
+      h("summary", {}, "I have a different amount"),
+      h("p", {}, "Choose an ingredient and enter how much you have. For a mix, such as turkey and beef, enter the total."),
+      select, h("div", { className: "row" }, amount.field, unitName));
+  }
+
+  const round = h("button", { type: "button", className: "chip", onclick: () => calc.setRound(!calc.round) }, "Round amounts");
+  const reset = h("button", {
+    type: "button",
+    className: "clear",
+    onclick: () => {
+      calc.setFactor(1);
+      more.focus(); // this button is hidden now
+    },
+  }, "Reset amounts");
+  const status = h("p", { className: "scaled", role: "status" });
+  const hint = h("p", { className: "hint" },
+    "Times, temperatures and pan sizes stay the same, so check them yourself. The notes show the original amounts.",
+    ["bread", "baking"].includes(recipe.category) && " Baking is sensitive: better bake several batches than one very big one.");
+  const extra = h("div", { className: "row" }, round, reset);
+  calc.onChange(() => {
+    const changed = calc.factor !== 1;
+    extra.hidden = hint.hidden = !changed;
+    round.setAttribute("aria-pressed", calc.round);
+    status.textContent = changed ? `Calculated for ${exact(portions())} ${unit} (original: ${recipe.servings})` : "";
+  });
+
+  return h("div", { className: "amounts" },
+    h("div", { className: "row" }, less, field, more, h("span", {}, unit)), have, status, extra, hint);
 }
 
 // --- Recipe page ---------------------------------------------------------
@@ -261,7 +466,7 @@ function saveTicks(path, ticks) {
   store.set(TICKS, all);
 }
 
-function ingredientPanel(recipe) {
+function ingredientPanel(recipe, calc) {
   const ticks = new Set(store.get(TICKS, {})[recipe.path]);
   const boxes = [];
   const clear = h("button", {
@@ -289,7 +494,6 @@ function ingredientPanel(recipe) {
       list = h("ul", { className: "ingredients" });
       nodes.push(group ? h("h3", {}, group) : "", list);
     }
-    const amount = [item.amount?.replace("-", "–"), item.unit].filter(Boolean).join(" ");
     const link = item.links?.find((slug) => published.has(slug));
     const key = tickKey(item);
     const box = h("input", {
@@ -307,9 +511,10 @@ function ingredientPanel(recipe) {
         h("label", {},
           box,
           h("span", {},
-            amount && h("strong", {}, amount), amount && " ",
+            item.amount && h("strong", {}, calc.amount(item.amount, item.unit), item.unit && ` ${item.unit}`),
+            item.amount && " ",
             link ? h("a", { href: `#/recipe/${link}` }, item.name) : item.name,
-            item.note && h("span", { className: "note" }, `, ${item.note}`),
+            item.note && h("span", { className: "note" }, ", ", calc.fill(item.note)),
             item.replaces && h("span", { className: "replaces" }, `instead of ${item.replaces}`)),
         ),
       ),
@@ -317,7 +522,7 @@ function ingredientPanel(recipe) {
   });
   clear.hidden = !boxes.some((box) => box.checked);
   return h("section", { className: "panel" },
-    h("div", { className: "panel-head" }, h("h2", {}, "Ingredients"), clear), nodes);
+    h("div", { className: "panel-head" }, h("h2", {}, "Ingredients"), clear), amountPicker(recipe, calc), nodes);
 }
 
 // Keep the screen on while a recipe is open, if the reader wants that.
@@ -398,10 +603,11 @@ const SOURCES = {
 
 /** Links to the original and all other versions of the recipe. */
 function versionPicker(recipe) {
-  if (recipe.versions.length < 2) return "";
+  const versions = recipe.versions.filter((version) => isVisible(version) || version === recipe || !version.version);
+  if (versions.length < 2) return "";
   return h("nav", { className: "filter versions", "aria-label": "Version" },
     h("span", { className: "filter-name" }, "Version"),
-    recipe.versions.map((version) => {
+    versions.map((version) => {
       const link = h("a", { className: "chip", href: `#/recipe/${version.path}` }, version.version ?? "Original");
       if (version.path === recipe.path) link.setAttribute("aria-current", "page");
       return link;
@@ -413,9 +619,15 @@ const noteList = (title, notes) => (notes?.length ? [
   h("ul", { className: "notes" }, notes.map((note) => h("li", {}, inline(note)))),
 ] : "");
 
+const uncheckedWarning = (recipe) => recipe.unchecked && h("div", { className: "warning", role: "note" },
+  recipe.gluten_pending && h("p", {}, h("strong", {}, "Gluten not checked. "),
+    "Nobody has confirmed yet that this recipe is gluten-free. Check every ingredient yourself before you cook it."),
+  recipe.untested && h("p", {}, h("strong", {}, "Untested. "), "Nobody has cooked this recipe yet."));
+
 function recipePage(recipe) {
+  const calc = makeCalculator(recipe);
   const facts = [
-    ["Makes", `${recipe.servings} ${recipe.servings_unit ?? "servings"}`],
+    ["Makes", [calc.amount(String(recipe.servings)), ` ${recipe.servings_unit ?? "servings"}`]],
     ["Prep", duration(recipe.prep_time ?? 0)],
     ["Cook", duration(recipe.cook_time ?? 0)],
     ["Rest", duration(recipe.rest_time ?? 0)],
@@ -428,22 +640,23 @@ function recipePage(recipe) {
     h("article", {},
       h("span", { className: "category" }, state.data.categories[recipe.category]),
       h("h1", { tabIndex: -1 }, fullTitle(recipe)),
+      uncheckedWarning(recipe),
       recipe.description && h("p", { className: "lead" }, recipe.description),
       versionPicker(recipe),
       toolbar(recipe),
       gallery(recipe),
       h("dl", { className: "facts" }, facts.map(([name, value]) => h("div", {}, h("dt", {}, name), h("dd", {}, value)))),
       h("div", { className: "columns" },
-        ingredientPanel(recipe),
+        ingredientPanel(recipe, calc),
         h("section", {},
           h("h2", {}, "Instructions"),
           h("ol", { className: "steps" },
-            recipe.steps.map((step) => h("li", {}, h("h3", {}, step.title), h("p", {}, inline(step.text))))),
+            recipe.steps.map((step) => h("li", {}, h("h3", {}, calc.fill(step.title)), h("p", {}, inline(step.text, calc))))),
           noteList(`Notes on the ${recipe.version} version`, recipe.versionNotes),
           noteList(recipe.version ? "Notes on the original recipe" : "Notes", recipe.notes)),
       ),
       h("p", { className: "source" },
-        [SOURCES[recipe.source], recipe.source_detail, `Updated ${formatDate(recipe.updated)}`].filter(Boolean).join(" · ")),
+        [recipe.source === "ai" && recipe.untested ? "Created with AI" : SOURCES[recipe.source], recipe.source_detail, `Updated ${formatDate(recipe.updated)}`].filter(Boolean).join(" · ")),
     ),
   ];
 }

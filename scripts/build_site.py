@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Build the website: copy app/ to app/dist/ and write recipes.json next to it.
 
-Only recipes that are tested (or favorite) AND gluten_check: passed are
-published. Each version (## Variants) needs both as well, and is left out until
-then. The build stops if any recipe has validation errors.
+Only recipes that are tested (or favorite) AND gluten_check: passed are in
+`recipes`. All others are in `unchecked`, which the app hides until the reader
+asks for them, and then shows with a warning. Versions (## Variants) need both
+as well, otherwise they are in `unchecked_variants`. Old copies of the app don't
+know these lists, so they can never show such a recipe without the warning.
+The build stops if any recipe has validation errors.
 """
 from __future__ import annotations
 
@@ -40,6 +43,13 @@ def is_published(meta: dict) -> bool:
     return meta.get("status") in ("tested", "favorite") and meta.get("gluten_check") == "passed"
 
 
+def missing_checks(meta: dict) -> dict:
+    return {
+        "untested": meta.get("status") not in ("tested", "favorite"),
+        "gluten_pending": meta.get("gluten_check") != "passed",
+    }
+
+
 def plain_links(text: str) -> str:
     return WIKILINK_RE.sub(lambda m: m.group(2) or m.group(1), text)
 
@@ -71,8 +81,8 @@ def parse_notes(lines: list[str]) -> list[str]:
     return notes
 
 
-def is_variant_published(variant: Variant) -> bool:
-    return is_published({"status": variant.status, "gluten_check": variant.gluten_check})
+def variant_meta(variant: Variant) -> dict:
+    return {"status": variant.status, "gluten_check": variant.gluten_check}
 
 
 def export_ingredient(ing: Ingredient, replaces: str | None = None) -> dict:
@@ -99,7 +109,13 @@ def export_variant(recipe: dict, variant: Variant) -> dict:
 
 def export_recipe(recipe: dict) -> dict:
     meta = recipe["meta"]
-    variants = [export_variant(recipe, v) for v in recipe["variants"] if is_variant_published(v)]
+    variants, unchecked = [], []
+    for variant in recipe["variants"]:
+        checks = variant_meta(variant)
+        if is_published(checks):
+            variants.append(export_variant(recipe, variant))
+        else:
+            unchecked.append({**export_variant(recipe, variant), **missing_checks(checks)})
     return {
         "slug": recipe["slug"],
         **{key: meta[key] for key in META_FIELDS if meta.get(key) not in (None, "", [])},
@@ -107,13 +123,19 @@ def export_recipe(recipe: dict) -> dict:
         "steps": parse_steps(recipe["sections"]["Instructions"]),
         "notes": parse_notes(recipe["sections"].get("Notes", [])),
         **({"variants": variants} if variants else {}),
+        **({"unchecked_variants": unchecked} if unchecked else {}),
     }
 
 
 def build_data(recipes: list[dict]) -> dict:
-    published = [export_recipe(r) for r in recipes if is_published(r["meta"])]
-    published.sort(key=lambda r: r["title"].lower())
-    return {"categories": CATEGORIES, "recipes": published}
+    recipes = sorted(recipes, key=lambda r: r["meta"]["title"].lower())
+    return {
+        "categories": CATEGORIES,
+        "recipes": [export_recipe(r) for r in recipes if is_published(r["meta"])],
+        "unchecked": [
+            {**export_recipe(r), **missing_checks(r["meta"])} for r in recipes if not is_published(r["meta"])
+        ],
+    }
 
 
 def stamp_version(dist: Path) -> str:
@@ -152,7 +174,8 @@ def build(dist: Path) -> dict:
     (dist / "recipes.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
     )
-    copy_images([name for r in data["recipes"] for name in r.get("images", [])], dist / "images")
+    recipes = data["recipes"] + data["unchecked"]
+    copy_images([name for r in recipes for name in r.get("images", [])], dist / "images")
     return data
 
 
@@ -164,16 +187,14 @@ def main() -> int:
         print("Run: python scripts/validate.py")
         return 1
 
-    slugs = {r["slug"] for r in build(DIST_DIR)["recipes"]}
-    hidden = [path.stem for path in paths if path.stem not in slugs]
-    print(f"{len(slugs)} recipes published to {DIST_DIR.relative_to(ROOT)}")
-    hidden += [
-        f"{path.stem} ({variant.name})"
-        for path in paths if path.stem in slugs
-        for variant in parse_recipe(path)["variants"] if not is_variant_published(variant)
+    data = build(DIST_DIR)
+    print(f"{len(data['recipes'])} recipes published to {DIST_DIR.relative_to(ROOT)}")
+    unchecked = [r["slug"] for r in data["unchecked"]] + [
+        f"{r['slug']} ({v['name']})"
+        for r in data["recipes"] + data["unchecked"] for v in r.get("unchecked_variants", [])
     ]
-    if hidden:
-        print(f"Hidden (not tested or gluten check pending): {', '.join(hidden)}")
+    if unchecked:
+        print(f"Only shown with a warning (not tested or gluten check pending): {', '.join(unchecked)}")
     return 0
 
 

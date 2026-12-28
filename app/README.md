@@ -6,9 +6,11 @@ Read-only website for the cookbook: plain HTML, CSS and JavaScript, no framework
 
 On every push to `main`, GitHub Actions validates all recipes, runs `scripts/build_site.py` and publishes `app/dist/` to GitHub Pages. The script writes the recipes to `recipes.json`, which the app loads. A new recipe never needs a change in this folder. If a check fails, the old version stays online.
 
-Only recipes with `status: tested` or `favorite` **and** `gluten_check: passed` are published. Versions for other diets (`## Variants`) need both themselves. The diet filter opens the first version that meets all selected diets.
+Only recipes with `status: tested` or `favorite` **and** `gluten_check: passed` are shown by default. Versions for other diets (`## Variants`) need both themselves. Everything else is in separate lists in `recipes.json` (`unchecked`, `unchecked_variants`): it only appears after a tap on "Show untested" and always with a warning. The diet filter opens the first version that meets all selected diets.
 
 Photos are copied to `images/`, and the script makes a small preview of each for the start page (`images/small/`). For offline use, a phone keeps the 200 previews and 50 photos it loaded last (`PHOTO_CACHES` in `sw.js`).
+
+Readers can choose the portions or enter how much of an ingredient they have. The app then recalculates all ingredients and every amount marked with `{}`. The choice is saved on the device for each recipe.
 
 The script also writes an app version into `app.js`: an ID made from the files in this folder. There is nothing to maintain. If it has changed when someone returns to an open app, the app reloads itself once to get the new code. New recipes don't change it.
 
