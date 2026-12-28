@@ -293,6 +293,10 @@ article h1 { margin: .25rem 0 .75rem; }
 .note { color: var(--muted); }
 .replaces { display: block; color: var(--muted); font-size: .875rem; }
 
+.kitchen { max-width: 65ch; margin: 0 0 1.5rem; padding: .75rem 1rem; border-radius: .75rem; background: var(--reminder); color: var(--on-reminder); font-size: .9rem; }
+.kitchen p { margin: 0; }
+.kitchen p + p { margin-top: .5rem; }
+
 .steps { margin: 0 0 2.5rem; padding: 0; list-style: none; counter-reset: step; }
 .steps li { position: relative; margin-bottom: 1.5rem; padding-left: 3rem; counter-increment: step; }
 
@@ -338,6 +342,7 @@ article h1 { margin: .25rem 0 .75rem; }
   .ingredients label { gap: .4rem; padding: .15rem 0; }
   .ingredients input { width: .8rem; height: .8rem; }
   .ingredients input:checked + span { color: inherit; text-decoration: none; }
+  .kitchen { margin-bottom: .75rem; padding: 0; background: none; color: #000; }
   .steps { margin-bottom: 1rem; }
   .steps li { margin-bottom: .6rem; padding-left: 1.5rem; break-inside: avoid; }
   .steps li::before { width: auto; height: auto; background: none; color: inherit; content: counter(step) "."; line-height: inherit; }

@@ -3,7 +3,8 @@
 # "Labeled" means the line says "gluten-free" (or "gluten free") for that ingredient:
 # in the same alternative of the name ("gluten-free pasta or rice noodles" labels only
 # the pasta) or in the note after the comma ("2 tbsp soy sauce, gluten-free").
-# "not gluten-free" / "non-gluten-free" never counts as a label.
+# "not gluten-free", "gluten-free if needed" and the like never count as a label, and a
+# product that may contain traces of gluten is always an error.
 
 # Always contain gluten. Matched as substring (so "wheat flour" is caught).
 # Unlabeled -> error. Labeled (e.g. "gluten-free breadcrumbs") -> warning to confirm.
@@ -31,6 +32,48 @@ contains_gluten:
   - beer
   - graham
   - matzo
+  # Normally made from wheat
+  - vital gluten
+  - breaded
+  - crouton
+  - filo
+  - phyllo
+  - puff pastry
+  - udon
+  - ramen
+  - baguette
+  - croissant
+  - pretzel
+  - naan
+  - tempura
+  - gyoza
+  - wonton
+  - spring roll wrapper
+  - ladyfinger
+  - sponge cake
+  - rusk
+  - wholemeal
+  - sourdough
+  - fregola
+  # German
+  - weizen
+  - dinkel
+  - roggen
+  - gerste
+  - grünkern
+  - hartweizen
+  - grieß
+  - griess
+  - malz
+  - graupen
+  - paniermehl
+  - semmelbrösel
+  - paniert
+  - blätterteig
+  - filoteig
+  - zwieback
+  - löffelbiskuit
+  - vollkorn
 
 # Substrings that are safe even though they contain a flag word above.
 safe_exceptions:
@@ -40,8 +83,15 @@ safe_exceptions:
   - dryer
   - root beer
   - ginger beer
+  - buchweizen
+  - maisgrieß
+  - maisgriess
+  - reisgrieß
+  - reisgriess
+  - schmalz
 
-# Only safe as a labeled gluten-free product -> warning. Matched as whole word.
+# Only safe as a labeled gluten-free product, otherwise an error. Matched as whole word,
+# also with a plural -s or -es.
 needs_gf_label:
   - flour
   - oats
@@ -80,4 +130,100 @@ needs_gf_label:
   - gravy
   - sausage
   - sausages
+  # Pasta, dough and bread
+  - macaroni
+  - penne
+  - fusilli
+  - tagliatelle
+  - linguine
+  - rigatoni
+  - farfalle
+  - ravioli
+  - tortellini
+  - soba
+  - dumplings
+  - dough
+  - pastry
+  - pita
+  - flatbread
+  - bun
+  - buns
+  - toast
+  - bagel
+  - bagels
+  - waffles
+  - digestive biscuit
+  - ice cream cones
+  # Processed products that often contain wheat or traces of it
+  - hoisin
+  - miso
+  - tamari
+  - pudding
+  - pudding powder
+  - custard powder
+  - fish fingers
+  - nuggets
+  - meatballs
+  - plant-based mince
+  - plant-based
+  - veganes hack
+  - taco spice
+  - spice blend
+  - chocolate
+  - couverture
+  - sprinkles
+  - wafers
+  - corn flakes
+  # German
+  - mehl
+  - haferflocken
+  - hafer
+  - hafermilch
+  - sojasoße
+  - sojasauce
+  - brühe
+  - backpulver
+  - nudeln
+  - brot
+  - brötchen
+  - teig
+  - pizzateig
+  - spätzle
+  - gnocchi-teig
+  - schokolade
+  - kuvertüre
+  - bier
+  - soßenbinder
+  - gewürzmischung
+  - wurst
+  - noodle
+  - cracker
+  - biscuit
+  - cookie
+  - wrap
+  - cake
+  - brownie
+  - muffin
+  - crispbread
+  - batter mix
+  - cornflour
+  - vermicelli
+  - stuffing
+  - porridge
+  - lager
+  - stout
+  - ale
+  - worcester sauce
+  - oyster sauce
+  - licorice
+  - liquorice
+  - yeast extract
+  - surimi
+  - müsli
+  - lasagneplatten
+  - fischstäbchen
+  - haferdrink
   - brewer's yeast
+
+# German word endings that need the label too ("Gemüsebrühe", "Eiernudeln", "Reismehl").
+needs_gf_label_endings: [brühe, nudel, nudeln, brot, brötchen, mehl, teig, soße, sauce, knödel, keks, kekse, kuchen, schokolade, hack]

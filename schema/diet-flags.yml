@@ -1,0 +1,62 @@
+# Used by scripts/validate.py: ingredients that don't fit a diet. A recipe or version
+# that claims the diet anyway is an error. Words match as whole words, also with a
+# plural -s or -es.
+#
+# breaks:  the diets that this group doesn't fit
+# ignore:  phrases that contain a word below but are fine ("coconut milk")
+# words:   the ingredients
+# endings: German word endings ("Hähnchenbrust")
+#
+# Every part of "butter or vegan margarine" or "chicken with vegan sauce" counts on its
+# own. A word from plant_based in that part, or alone between commas ("mince, vegan"),
+# makes it fine for every group except nuts. "lactose-free" or "laktosefrei" does the same
+# for dairy and lactose-free, not for vegan.
+
+plant_based: [vegan, vegane, veganer, veganes, plant-based, pflanzlich, pflanzliche, alpro]
+
+groups:
+  meat and fish:
+    breaks: [vegetarian, vegan]
+    ignore: [beef tomato, beefsteak tomato]
+    words: [
+      meat, mince, beef, veal, pork, lamb, chicken, turkey, duck, goose, ham, bacon, salami, sausage, chorizo,
+      prosciutto, pancetta, steak, gelatin, gelatine, lard, fish, salmon, tuna, cod, trout, anchovy, anchovies,
+      shrimp, prawn, crab, mussel, squid, worcestershire sauce,
+      fleisch, hackfleisch, hack, rind, rinderhack, rindfleisch, schwein, schweinefleisch, hähnchen, huhn, pute,
+      putenhack, speck, schinken, wurst, schmalz, fisch, lachs, thunfisch, garnelen,
+      oyster, octopus, mortadella, pepperoni, frankfurter, meatball, lardon, nugget,
+    ]
+    endings: [fleisch, brust, wurst, schinken, hack, speck, fisch]
+  eggs:
+    breaks: [egg-free, vegan]
+    ignore: [egg replacer, egg substitute, ei-ersatz]
+    words: [egg, mayonnaise, mayo, meringue, ei, eier, eigelb, eiweiß, eiklar, vollei, eipulver, eiernudeln]
+  dairy:
+    breaks: [lactose-free, vegan]
+    ignore: [
+      coconut milk, almond milk, oat milk, soy milk, rice milk, coconut cream, oat cream, soy cream, cream of tartar,
+      peanut butter, almond butter, cashew butter, nut butter, cocoa butter, shea butter, butter bean,
+      soy yogurt, coconut yogurt, kokosmilch, hafermilch, mandelmilch, sojamilch, reismilch, erdnussbutter,
+      kakaobutter, dark chocolate,
+    ]
+    words: [
+      milk, buttermilk, butter, ghee, cream, cheese, yogurt, yoghurt, quark, skyr, kefir, whey, mascarpone, ricotta,
+      mozzarella, parmesan, feta, cheddar, gouda, halloumi, custard, white chocolate, white couverture,
+      milch, vollmilch, h-milch, sahne, schmand, käse, frischkäse, magerquark, joghurt, molke,
+      brie, camembert, crème fraîche, creme fraiche, pecorino, casein, lactose, chocolate, paneer, burrata, gorgonzola,
+      dulce de leche, protein powder, butterschmalz, laktose,
+    ]
+    endings: [milch, sahne, käse, butter, quark, joghurt, schokolade]
+  nuts:
+    breaks: [nut-free]
+    ignore: [kokosnuss, kokosnüsse, muskatnuss]
+    words: [
+      nut, almond, cashew, hazelnut, walnut, pecan, pistachio, macadamia, peanut, marzipan, nougat, praline, pesto,
+      nutella, nuss, nüsse, mandel, mandeln, haselnuss, haselnüsse, walnuss, walnüsse, erdnuss, erdnüsse, pistazien,
+      cashewkerne, walnusskerne, haselnusskerne, mandelmus, cashewmus, nussmus, erdnussbutter, mandelmilch,
+    ]
+    endings: [nuss, nüsse]
+  honey:
+    breaks: [vegan]
+    ignore: []
+    words: [honey, honig, beeswax]

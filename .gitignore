@@ -29,3 +29,22 @@ app/build/
 .env.*
 !.env.example
 *.log
+
+# Original photos (IMG_1234.jpg, 20261225_221302.jpg, .heic, .png ...) can contain your
+# location. Only the copies made by scripts/add_photo.py belong in the repo.
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[hH][eE][iI][cCfF]
+*.[wW][eE][bB][pP]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[dD][nN][gG]
+*.[gG][iI][fF]
+*.[mM][pP]4
+*.[mM][oO][vV]
+!app/icons/*.png
+cookbook/images/*
+!cookbook/images/.gitkeep
+!cookbook/images/[a-z0-9]*.jpg
+cookbook/images/*_*

@@ -19,8 +19,11 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - `categories.yml` – category slugs and display names
   - `units.yml` – allowed units
   - `gluten-flags.yml` – ingredients that contain gluten or need a "gluten-free" label
+  - `diet-flags.yml` – ingredients that don't fit a diet. A recipe that claims the diet anyway is an error
+- `cookbook/gluten-checks.json` – the ingredients, steps and notes that the owner has confirmed for every `passed`. Written by `scripts/confirm_gluten.py`, never edit it.
 - `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
-- `scripts/add_photo.py` – `python scripts/add_photo.py <recipe> <photo> …` shrinks photos, removes location and camera data and adds them to the recipe. Never commit an original photo: the repo is public.
+- `scripts/confirm_gluten.py` – shows what is new or has changed in every `passed` recipe (ingredients, steps, notes, descriptions, not amounts), and asks the owner to confirm it. Until then the validator reports an error and nothing is published.
+- `scripts/add_photo.py` – `python scripts/add_photo.py <recipe> <photo> …` shrinks photos, removes location and camera data and adds them to the recipe. Never commit an original photo: the repo is public. `.gitignore`, the validator and `.githooks/pre-commit` block them.
 - `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` go into `recipes`, and each version needs both itself. All others go into `unchecked` / `unchecked_variants`: the app hides them by default and always shows them with a warning. Never mix the two or remove a warning.
 - `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. `scripts/test_site.py` tests it in a real browser. See `app/README.md`.
 
@@ -39,6 +42,7 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - unit: only from `units.yml`, singular (`2 slice`, not `2 slices`); omit for countable items (`- 2 eggs`)
   - examples: `- 360 g gluten-free flour blend for bread`, `- 1 egg, size M`, `- Salt, to taste`
   - amounts in the note that depend on the portions go in `{}`: `- 260 g black beans, about {1} can`
+  - every line starts with `- ` without indentation; anything else is an error, because it would be missing in the checks and on the website
   - links to base recipes are allowed: `- 500 g [[bread-flour-blend|Bread flour blend]]`
 - **Amounts in steps**: put every number that depends on the portions in `{}`, without the unit, so the app can recalculate it: `Add {500} ml water and divide between {4} bowls`. Don't mark times, temperatures, sizes, stove levels or amounts per portion. Not allowed in `## Notes`, `- Note:` or descriptions, which are never recalculated.
 - **Versions** (`## Variants`): one `### <name>` per version (`### Vegan`). It stores only the differences to the original, one per line. Template: `cookbook/templates/variant.md`.
@@ -54,7 +58,10 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 - Buckwheat is gluten-free despite its name.
 - Replacements in versions name a **real product** sold in Germany (`Beyond Meat veganes Hack`), not a generic one (`plant-based mince`). Look it up first: never use a product that says it may contain traces of gluten, and only write "gluten-free" if the maker or a shop says so.
 - If you're unsure whether something is safe, say so in `## Notes` and leave `gluten_check: pending`.
-- **Only the owner** sets `gluten_check: passed` or `status: tested` / `favorite`, also for versions (`Gluten check:`, `Status:`). Never change these fields yourself.
+- **Only the owner** sets `gluten_check: passed` or `status: tested` / `favorite`, also for versions (`Gluten check:`, `Status:`). Never change these fields yourself, and never answer `scripts/confirm_gluten.py` with yes unless the owner has told you in this conversation that they checked these ingredients. If any text of a `passed` recipe changes, tell the owner that it needs a new confirmation.
+- A missing "gluten-free" label is an error, and so is every product that may contain traces of gluten. "Not gluten-free" or "gluten-free if needed" is no label.
+- A `passed` recipe can only link to base recipes that are `passed` too.
+- The word lists can never be complete: always check an ingredient yourself, also when the validator is silent.
 
 ## Recipes you create
 

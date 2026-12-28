@@ -45,7 +45,7 @@ DATA = {
             unchecked_variants=[
                 {**version("nut-free", "Nut-free", ["nut-free"], "Seeds", "butter"), "untested": False, "gluten_pending": True},
             ]),
-        recipe("curry", "Curry", "main", ["vegan"], [{"amount": "1", "unit": "can", "name": "chickpeas"}], images=["curry.jpg"]),
+        recipe("curry", "Curry", "main", ["vegan"], [{"amount": "1", "unit": "can", "name": "chickpeas"}, {"name": "rolled oats"}], images=["curry.jpg"]),
         recipe("steak", "Steak", "main", ["lactose-free"], [{"amount": "2", "name": "steaks"}]),
     ],
     "unchecked": [
@@ -196,6 +196,17 @@ def test_unchecked_recipe_warns(open_page, site):
 
 def ingredients(page):
     return page.locator(".ingredients li").all_inner_texts()
+
+
+def test_kitchen_advice(open_page, site):
+    page = open_page(f"{site}#/recipe/crepes")
+    advice = page.locator(".kitchen")
+    expect(advice).to_contain_text("Use clean equipment.")
+    expect(advice).not_to_contain_text("oats")
+    page.goto(f"{site}#/recipe/curry")
+    expect(advice).to_contain_text("Contains oats.")
+    page.emulate_media(media="print")
+    expect(advice).to_be_visible()
 
 
 def test_portions(open_page, site):

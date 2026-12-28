@@ -624,6 +624,14 @@ const uncheckedWarning = (recipe) => recipe.unchecked && h("div", { className: "
     "Nobody has confirmed yet that this recipe is gluten-free. Check every ingredient yourself before you cook it."),
   recipe.untested && h("p", {}, h("strong", {}, "Untested. "), "Nobody has cooked this recipe yet."));
 
+/** Advice that no ingredient check can give. */
+const kitchenAdvice = (recipe) => h("div", { className: "kitchen" },
+  h("p", {}, h("strong", {}, "Use clean equipment. "),
+    "Air fryers, toasters, colanders, grinders and wooden spoons can carry gluten from other food."),
+  recipe.ingredients.some((item) => /\boats?\b|\boatmeal\b/i.test(item.name)) &&
+    h("p", {}, h("strong", {}, "Contains oats. "),
+      "Some people with celiac disease react even to certified gluten-free oats. Ask your guests first."));
+
 function recipePage(recipe) {
   const calc = makeCalculator(recipe);
   const facts = [
@@ -650,6 +658,7 @@ function recipePage(recipe) {
         ingredientPanel(recipe, calc),
         h("section", {},
           h("h2", {}, "Instructions"),
+          kitchenAdvice(recipe),
           h("ol", { className: "steps" },
             recipe.steps.map((step) => h("li", {}, h("h3", {}, calc.fill(step.title)), h("p", {}, inline(step.text, calc))))),
           noteList(`Notes on the ${recipe.version} version`, recipe.versionNotes),

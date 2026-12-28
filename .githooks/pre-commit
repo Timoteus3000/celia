@@ -1,0 +1,24 @@
+#!/bin/sh
+# Stops a commit if a recipe or photo has an error, before it reaches the public repo.
+# Turn on once: git config core.hooksPath .githooks
+#
+# Checks a copy of exactly what is being committed, not the files in the folder.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+copy=$(mktemp -d) || exit 1
+trap 'rm -rf "$copy"' EXIT
+git checkout-index --all --prefix="$copy/" || exit 1
+cd "$copy" || exit 1
+export PYTHONIOENCODING=utf-8
+if command -v uv >/dev/null 2>&1; then
+  uv run --no-project -p 3.15 --with-requirements scripts/requirements.txt python scripts/validate.py
+elif command -v python3 >/dev/null 2>&1; then
+  python3 scripts/validate.py
+else
+  python scripts/validate.py
+fi
+result=$?
+cd / # so the copy can be deleted
+if [ $result -ne 0 ]; then
+  echo "Not committed: fix the errors above first. If you have fixed them, add the files again."
+  exit 1
+fi
