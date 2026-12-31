@@ -7,9 +7,10 @@ duplicate titles, unreadable amounts, ingredients that always contain gluten,
 ingredients that changed after the gluten check, ingredients that don't fit the diet,
 photos with location or camera data, or outside cookbook/images/,
 broken versions (## Variants), broken {amounts}.
-ingredients without a needed "gluten-free" label, gluten words in the instructions,
+translations that change a number or a gluten warning, ingredients without a needed "gluten-free" label, gluten words in the instructions,
 lines that cannot be read.
-Warnings: labeled products whose name normally means gluten, amounts in steps without {}, unused photos.
+Warnings: labeled products whose name normally means gluten, amounts in steps without {}, unused photos,
+missing translations.
 
 parse_recipe() and parse_ingredient() double as the reference parser for the app.
 """
@@ -62,6 +63,7 @@ AMOUNT_RE = re.compile(rf"^{NUM}(?:-{NUM})?$")
 MARK_RE = re.compile(r"\{([^{}]*)\}")  # an amount in a step or ingredient note that the app can recalculate
 WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")
 STEP_RE = re.compile(r"^\d+\. ")
+STEP_PARTS_RE = re.compile(r"^\d+\. \*\*([^*]+)\*\* – (.*)$")
 STEP_FORMAT_RE = re.compile(r"^\d+\. \*\*[^*]+\*\* – \S")
 VARIANT_STEP_RE = re.compile(r"^Step (\d+): (.*)$")
 IMAGE_NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*\.jpg$")
@@ -250,6 +252,37 @@ def parse_recipe(path: Path) -> dict:
         "unreadable": unreadable,
         "variants": parse_variants(sections.get("Variants", [])),
     }
+
+
+def plain_links(text: str) -> str:
+    return WIKILINK_RE.sub(lambda m: m.group(2) or m.group(1), text)
+
+
+def parse_steps(lines: list[str]) -> list[dict]:
+    steps: list[dict] = []
+    for line in lines:
+        text = plain_links(line.strip())
+        match = STEP_PARTS_RE.match(text)
+        if match:
+            steps.append({"title": match.group(1), "text": match.group(2)})
+        elif text and steps:
+            steps[-1]["text"] += f" {text}"
+    return steps
+
+
+def parse_notes(lines: list[str]) -> list[str]:
+    notes: list[str] = []
+    new_note = True
+    for line in lines:
+        text = plain_links(line.strip())
+        if not text:
+            new_note = True
+        elif text.startswith("- ") or new_note:
+            notes.append(text.removeprefix("- "))
+            new_note = False
+        else:
+            notes[-1] += f" {text}"
+    return notes
 
 
 def plain(text: str) -> str:
@@ -633,6 +666,22 @@ def validate(path: Path, checks: dict[str, list[str]] | None = None) -> tuple[li
     return errors, warnings
 
 
+def check_translations(recipe: dict) -> list[tuple[Path, list[str], list[str]]]:
+    """(file, errors, warnings) for every language, see translations.py."""
+    import translations  # needs this file itself
+
+    return [
+        (translations.translation_path(language, recipe["slug"]), *translations.check_translation(recipe, language))
+        for language in translations.LANGUAGES
+    ]
+
+
+def stray_translations(slugs: set[str]) -> list[str]:
+    folder = ROOT / "cookbook" / "translations"
+    return [f"{path.relative_to(folder).as_posix()} belongs to no recipe" for path in sorted(folder.glob("*/*"))
+            if path.suffix != ".md" or path.stem not in slugs]
+
+
 def main() -> int:
     files = sorted(RECIPES_DIR.glob("*.md"))
     total_errors = total_warnings = 0
@@ -642,7 +691,8 @@ def main() -> int:
     for path in files:
         errors, warnings = validate(path)
         try:
-            meta = parse_recipe(path)["meta"]
+            recipe = parse_recipe(path)
+            meta = recipe["meta"]
             title = str(meta.get("title", "")).strip().lower()
             used_photos |= {str(name) for name in meta.get("images") or []}
         except (ValueError, yaml.YAMLError):
@@ -652,8 +702,10 @@ def main() -> int:
         elif title:
             titles[title] = path.name
         results.append((path, errors, warnings))
+        if not errors:
+            results.extend(check_translations(recipe))
     results.append((IMAGES_DIR, *check_photos(IMAGES_DIR, used_photos)))
-    results.append((ROOT, stray_media(ROOT), []))
+    results.append((ROOT, stray_media(ROOT) + stray_translations({path.stem for path in files}), []))
     for path, errors, warnings in results:
         total_errors += len(errors)
         total_warnings += len(warnings)

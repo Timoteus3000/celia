@@ -82,6 +82,24 @@ h3 { margin: 0; font-size: 1rem; font-weight: 600; }
   text-decoration: none;
 }
 
+#language {
+  min-height: 2.5rem;
+  margin-left: auto;
+  margin-right: .75rem;
+  padding: 0 .75rem;
+  border: 1px solid var(--outline);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+@media (max-width: 25rem) {
+  .theme span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 .theme { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .875rem; }
 
 .theme select {
@@ -292,6 +310,8 @@ article h1 { margin: .25rem 0 .75rem; }
 .ingredients input:checked + span { color: var(--muted); text-decoration: line-through; }
 .note { color: var(--muted); }
 .replaces { display: block; color: var(--muted); font-size: .875rem; }
+
+.translation { max-width: 65ch; color: var(--muted); font-size: .9rem; }
 
 .kitchen { max-width: 65ch; margin: 0 0 1.5rem; padding: .75rem 1rem; border-radius: .75rem; background: var(--reminder); color: var(--on-reminder); font-size: .9rem; }
 .kitchen p { margin: 0; }

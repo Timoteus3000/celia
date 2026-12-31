@@ -4,7 +4,7 @@ const CACHE = "celia-v1";
 const PHOTO_CACHES = { "celia-previews": 200, "celia-photos": 50 }; // how many to keep, about 15 MB in total
 const TIMEOUT_MS = 5000;
 const FILES = [
-  "./", "style.css", "theme.js", "app.js", "manifest.webmanifest", "recipes.json",
+  "./", "style.css", "theme.js", "app.js", "lang/de.js", "manifest.webmanifest", "recipes.json",
   "icons/icon.svg", "icons/icon-192.png",
 ];
 

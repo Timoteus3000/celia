@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import shutil
 import sys
 from pathlib import Path
@@ -20,9 +19,10 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from add_photo import open_photo, to_jpeg
+from translations import LANGUAGES, check_translation, export_translation, load_translation_checks
 from validate import (
-    CATEGORIES, IMAGES_DIR, RECIPES_DIR, ROOT, WIKILINK_RE, Ingredient, Variant, parse_recipe, validate,
-    variant_ingredients,
+    CATEGORIES, IMAGES_DIR, RECIPES_DIR, ROOT, Ingredient, Variant, parse_notes, parse_recipe, parse_steps, plain_links,
+    validate, variant_ingredients,
 )
 
 APP_DIR = ROOT / "app"
@@ -31,7 +31,6 @@ VERSION_LINE = 'const APP_VERSION = "dev";'  # in app.js
 PREVIEW_SIZE = (640, 360)  # 16:9, like the cards in style.css
 NOT_PUBLISHED = shutil.ignore_patterns("dist", "README.md", "recipes.json")
 
-STEP_RE = re.compile(r"^\d+\. \*\*([^*]+)\*\* – (.*)$")
 META_FIELDS = [
     "title", "description", "category", "tags", "servings", "servings_unit",
     "prep_time", "cook_time", "rest_time", "difficulty", "diet", "source",
@@ -48,37 +47,6 @@ def missing_checks(meta: dict) -> dict:
         "untested": meta.get("status") not in ("tested", "favorite"),
         "gluten_pending": meta.get("gluten_check") != "passed",
     }
-
-
-def plain_links(text: str) -> str:
-    return WIKILINK_RE.sub(lambda m: m.group(2) or m.group(1), text)
-
-
-def parse_steps(lines: list[str]) -> list[dict]:
-    steps: list[dict] = []
-    for line in lines:
-        text = plain_links(line.strip())
-        match = STEP_RE.match(text)
-        if match:
-            steps.append({"title": match.group(1), "text": match.group(2)})
-        elif text and steps:
-            steps[-1]["text"] += f" {text}"
-    return steps
-
-
-def parse_notes(lines: list[str]) -> list[str]:
-    notes: list[str] = []
-    new_note = True
-    for line in lines:
-        text = plain_links(line.strip())
-        if not text:
-            new_note = True
-        elif text.startswith("- ") or new_note:
-            notes.append(text.removeprefix("- "))
-            new_note = False
-        else:
-            notes[-1] += f" {text}"
-    return notes
 
 
 def variant_meta(variant: Variant) -> dict:
@@ -107,7 +75,14 @@ def export_variant(recipe: dict, variant: Variant) -> dict:
     return {**result, "description": variant.description} if variant.description else result
 
 
+def export_translations(recipe: dict) -> dict:
+    checks = load_translation_checks()
+    found = {language: export_translation(recipe, language, checks) for language in LANGUAGES}
+    return {language: texts for language, texts in found.items() if texts}
+
+
 def export_recipe(recipe: dict) -> dict:
+    translations = export_translations(recipe)
     meta = recipe["meta"]
     variants, unchecked = [], []
     for variant in recipe["variants"]:
@@ -124,6 +99,7 @@ def export_recipe(recipe: dict) -> dict:
         "notes": parse_notes(recipe["sections"].get("Notes", [])),
         **({"variants": variants} if variants else {}),
         **({"unchecked_variants": unchecked} if unchecked else {}),
+        **({"translations": translations} if translations else {}),
     }
 
 
@@ -181,7 +157,10 @@ def build(dist: Path) -> dict:
 
 def main() -> int:
     paths = sorted(RECIPES_DIR.glob("*.md"))
-    broken = [path.name for path in paths if validate(path)[0]]
+    broken = [
+        path.name for path in paths
+        if validate(path)[0] or any(check_translation(parse_recipe(path), language)[0] for language in LANGUAGES)
+    ]
     if broken:
         print(f"Not built, these recipes have errors: {', '.join(broken)}")
         print("Run: python scripts/validate.py")

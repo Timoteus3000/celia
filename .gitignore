@@ -7,6 +7,9 @@ cookbook/.trash/
 # Claude Code: personal settings (commands in .claude/commands are shared)
 .claude/settings.local.json
 
+# Private plans and ideas, only on this computer
+/ideas/
+
 # OS / editors
 .DS_Store
 Thumbs.db

@@ -12,6 +12,10 @@ Photos are copied to `images/`, and the script makes a small preview of each for
 
 Readers can choose the portions or enter how much of an ingredient they have. The app then recalculates all ingredients and every amount marked with `{}`. The choice is saved on the device for each recipe.
 
+The app starts in German if the device is set to German, otherwise in English. The button in the header switches, and that choice is saved on the device. Recipe texts come from `cookbook/translations/`, amounts and checks always from the English original. The search finds words of both languages.
+
+To add a language: a file in `lang/`, a line in `LANGUAGES` in `app.js` and in `FILES` in `sw.js`, and a line in `LANGUAGES` in `scripts/translations.py`. From the third language on, the button should become a menu.
+
 The script also writes an app version into `app.js`: an ID made from the files in this folder. There is nothing to maintain. If it has changed when someone returns to an open app, the app reloads itself once to get the new code. New recipes don't change it.
 
 One-time setup: GitHub repo → Settings → Pages → Source → **GitHub Actions**.
@@ -22,6 +26,7 @@ One-time setup: GitHub repo → Settings → Pages → Source → **GitHub Actio
 |---|---|
 | `index.html` | Page frame with the label reminder |
 | `app.js` | Loads `recipes.json`, search, filters, start page and recipe page |
+| `lang/de.js` | German texts of the app |
 | `theme.js` | System, light and dark theme |
 | `style.css` | Design; all colors are at the top |
 | `sw.js` | Offline mode: network first, saved copy as fallback. Add new app files to `FILES` |
@@ -30,11 +35,26 @@ One-time setup: GitHub repo → Settings → Pages → Source → **GitHub Actio
 
 ## Try it locally
 
+You need [uv](https://docs.astral.sh/uv/). It gets Python and all packages by itself. Run everything in the main folder of the repo, not in `app/`.
+
+1. Build the website:
+
 ```bash
-python scripts/build_site.py
-python -m http.server 8000 --directory app/dist
+uv run --with-requirements scripts/requirements.txt scripts/build_site.py
 ```
 
-Then open <http://localhost:8000>.
+2. Start it, and stop it again with `Ctrl + C`:
 
-`python -m pytest scripts` also tests the website, using the Edge (Windows) or Chrome that is already installed.
+```bash
+uv run python -m http.server 8000 --directory app/dist
+```
+
+3. Open <http://localhost:8000>.
+
+After a change, run step 1 again and reload the page. The server can keep running.
+
+To run all tests, also of the website, in the Edge (Windows) or Chrome that is already installed:
+
+```bash
+uv run --with-requirements scripts/requirements.txt python -m pytest scripts
+```

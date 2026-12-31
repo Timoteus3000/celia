@@ -4,6 +4,7 @@ Uses the browser that is already installed: Edge on Windows, Chrome elsewhere.
 Most tests use the made-up recipes below, so editing the cookbook can't break them.
 """
 import json
+import re
 import sys
 import threading
 from functools import partial
@@ -13,7 +14,8 @@ import pytest
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
-from build_site import build
+from build_site import APP_DIR, build
+from validate import CATEGORIES, ROOT, UNITS
 
 
 def recipe(slug, title, category, diet, ingredients, **extra):
@@ -31,6 +33,20 @@ def version(id, name, diet, ingredient, replaces):
         "steps": [{"title": f"Mix the {ingredient}", "text": "Mix."}],
     }
 
+
+GERMAN = {
+    "de": {
+        "title": "Gulasch", "servings_unit": "Portionen", "missing": 0, "checked": False,
+        "ingredients": [
+            {"name": "Rindfleisch", "note": "etwa {1.5} Packungen"}, {"name": "Wasser"}, {"name": "Paprikapulver"},
+            {"name": "Zwiebeln"}, {"name": "Salz", "note": "nach Geschmack"}],
+        "steps": [{"title": "Kochen", "text": "**{600} g Rindfleisch** und {½} TL Salz 10 Minuten kochen."}],
+        "notes": ["Schmeckt am nächsten Tag besser."],
+        "versions": {"vegan": {
+            "name": "Vegan", "ingredients": [{"name": "Räuchertofu", "replaces": "Rindfleisch"}],
+            "steps": [{"title": "Tofu braten", "text": "Braten."}], "notes": ["Mit Tofu."]}},
+    },
+}
 
 DATA = {
     "categories": {"main": "Main Dishes", "dessert": "Desserts", "soup": "Soups"},
@@ -57,7 +73,7 @@ DATA = {
             {"name": "Salt", "note": "to taste"}],
             steps=[{"title": "Boil", "text": "Add **{600} g beef** and {½} tsp salt, cook for 10 minutes."}],
             variants=[version("vegan", "Vegan", ["vegan"], "Tofu", "beef")], source="ai",
-            untested=True, gluten_pending=True),
+            untested=True, gluten_pending=True, translations=GERMAN),
     ],
 }
 
@@ -100,7 +116,7 @@ def open_page(browser):
     contexts, errors = [], []
 
     def open_page(url, **options):
-        context = browser.new_context(**{"service_workers": "block", **options})
+        context = browser.new_context(**{"service_workers": "block", "locale": "en-US", **options})
         context.set_default_timeout(5000)
         contexts.append(context)
         page = context.new_page()
@@ -452,21 +468,92 @@ def test_only_recent_photos_are_kept_offline(open_page, site):
     assert page.evaluate("fetch('images/curry.jpg?54').then((r) => r.ok)")
 
 
-def test_real_recipes_fit_on_a_small_phone(open_page, tmp_path):
+def test_german(open_page, site):
+    page = open_page(f"{site}#/recipe/goulash", locale="de-AT")
+    expect(page.locator("html")).to_have_attribute("lang", "de")
+    expect(page.locator("h1")).to_have_text("Gulasch")
+    expect(page.locator(".warning")).to_contain_text("Gluten nicht geprüft.")
+    expect(page.locator(".translation")).to_contain_text("noch nicht geprüft")
+    expect(page.locator(".reminder")).to_have_text("Prüfe jedes Etikett auf Gluten, bei jedem Einkauf. Zutaten können sich ändern.")
+    first = page.locator(".ingredients li").first
+    expect(first).to_have_text("600 g Rindfleisch, etwa 1,5 Packungen")
+    expect(page.locator(".source")).to_contain_text("Aktualisiert am 4. Dezember 2026")
+    page.get_by_role("button", name="Mehr Portionen").click()
+    expect(first).to_have_text("750 g Rindfleisch, etwa 1,88 Packungen")
+    expect(page.locator(".ingredients li").nth(2)).to_have_text("1,25 TL Paprikapulver")
+    expect(page.locator(".steps p")).to_contain_text("750 g Rindfleisch und 0,63 TL Salz")
+    page.get_by_label("Anzahl Portionen").fill("2,5")
+    expect(first).to_contain_text("375 g")
+    page.goto(f"{site}#/recipe/goulash/vegan")
+    expect(first).to_have_text("Räuchertofustatt Rindfleisch")
+    page.goto(f"{site}#/recipe/curry")
+    expect(page.locator("h1")).to_have_text("Curry")
+    expect(page.locator(".translation")).to_have_text("Dieses Rezept ist noch nicht übersetzt.")
+    expect(page.locator(".kitchen")).to_contain_text("Enthält Hafer.")
+
+
+def test_language_button_is_remembered(open_page, site):
+    page = open_page(f"{site}#/recipe/goulash", locale="fr-FR")
+    html = page.locator("html")
+    expect(html).to_have_attribute("lang", "en")
+    page.locator(".ingredients input").first.check()
+    page.get_by_role("button", name="Deutsch").click()
+    expect(page.locator("h1")).to_have_text("Gulasch")
+    expect(page.locator(".ingredients input").first).to_be_checked()
+    page.reload()
+    expect(page.locator("h1")).to_have_text("Gulasch")
+    page.get_by_role("button", name="English").click()
+    expect(page.locator("h1")).to_have_text("Goulash")
+    expect(page.locator(".translation")).to_have_count(0)
+    expect(page.locator(".reminder strong")).to_have_text("Check every label for gluten,")
+
+
+def test_choice_wins_over_german_system(open_page, site):
+    page = open_page(site, locale="de-DE")
+    expect(page.locator("h1")).to_have_text("Glutenfreie Rezepte")
+    page.get_by_role("button", name="English").click()
+    page.reload()
+    expect(page.locator("h1")).to_have_text("Gluten-free recipes")
+
+
+def test_search_finds_both_languages(open_page, site):
+    page = open_page(site)
+    page.get_by_role("button", name="Show untested").click()
+    for word in ("Rindfleisch", "beef", "Hauptgericht"):
+        page.get_by_role("searchbox").fill(word)
+        expect(page.locator(".card h2").first).to_have_text({"Hauptgericht": "Curry"}.get(word, "Goulash"))
+
+
+def test_every_app_text_is_translated():
+    code = (APP_DIR / "app.js").read_text(encoding="utf-8")
+    page = (APP_DIR / "index.html").read_text(encoding="utf-8")
+    german = set(re.findall(r'^  "((?:[^"\\]|\\.)*)":', (APP_DIR / "lang" / "de.js").read_text(encoding="utf-8"), re.M))
+    fields = json.loads((ROOT / "schema" / "recipe.schema.json").read_text(encoding="utf-8"))["properties"]
+    used = {text for call in re.findall(r"\bt\((.*)", code) for text in re.findall(r'"([^"]+)"', call.split("), h(")[0])
+            if re.match(r"[A-Z{←]|[a-z]+ ", text)}
+    used |= set(re.findall(r'data-t>([^<]+)<', page)) | set(CATEGORIES.values()) | UNITS | {"servings"}
+    used |= {word.capitalize() for word in fields["difficulty"]["enum"] + fields["diet"]["items"]["enum"]}
+    used |= set(re.findall(r'^  \w+: "([^"]+)",$', code.partition("const SOURCES")[2].partition("};")[0], re.M))
+    assert used - german == set()
+    assert german - used == set()
+
+
+@pytest.mark.parametrize("locale", ["en-US", "de-DE"])
+def test_real_recipes_fit_on_a_small_phone(open_page, tmp_path, locale):
     data = build(tmp_path / "dist")
     server, url = serve(tmp_path / "dist")
-    page = open_page(url, viewport={"width": 320, "height": 640})
+    page = open_page(url, viewport={"width": 320, "height": 640}, locale=locale)
     too_wide = "document.documentElement.scrollWidth > document.documentElement.clientWidth"
     assert len(titles(page)) == len(data["recipes"])
-    page.get_by_role("button", name="Show untested").click()
+    page.get_by_role("button", name="Show untested" if locale == "en-US" else "Ungetestete zeigen").click()
     assert len(titles(page)) == len(data["recipes"] + data["unchecked"])
     assert not page.evaluate(too_wide)
     for item in data["recipes"] + data["unchecked"]:
         page.goto(f"{url}#/recipe/{item['slug']}")
-        expect(page.locator("h1")).to_have_text(item["title"])
+        expect(page.locator("h1")).to_have_text(item["title"] if locale == "en-US" else item["translations"]["de"]["title"])
         expect(page.locator(".steps li")).to_have_count(len(item["steps"]))
-        page.get_by_role("button", name="More").click()
-        page.get_by_text("I have a different amount").click()
+        page.get_by_role("button", name="More" if locale == "en-US" else "Mehr").click()
+        page.get_by_text("I have a different amount" if locale == "en-US" else "Ich habe eine andere Menge").click()
         expect(page.locator("article")).not_to_contain_text("{")
         assert not page.evaluate(too_wide), item["slug"]
     server.shutdown()

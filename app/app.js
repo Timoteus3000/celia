@@ -1,15 +1,61 @@
 // Celia: shows the recipes from recipes.json (written by scripts/build_site.py).
+import de from "./lang/de.js";
+
 const APP_VERSION = "dev"; // replaced by the build script
 const REFRESH_AFTER_MS = 60_000;
 
 const main = document.getElementById("main");
 const state = {
-  data: null, json: "", stale: false, loadedAt: 0,
+  data: null, raw: null, json: "", stale: false, loadedAt: 0,
   query: "", category: "", diets: new Set(), showUnchecked: false, listScroll: 0,
 };
 
 const DIETS = ["vegetarian", "vegan", "lactose-free", "egg-free", "nut-free"];
 const VEGAN_INCLUDES = ["vegetarian", "lactose-free", "egg-free"];
+
+// --- Language ------------------------------------------------------------
+
+/** English is the original. To add a language: a file in lang/, a line here and in sw.js. */
+const LANGUAGES = {
+  en: { name: "English", locale: "en-GB", decimal: ".", texts: {} },
+  de: { name: "Deutsch", locale: "de-DE", decimal: ",", texts: de },
+};
+const LANGUAGE = "celia-language"; // only saved once the reader has chosen
+
+/** The reader's choice, otherwise the language of the device, otherwise English. */
+function pickLanguage() {
+  const device = navigator.language?.toLowerCase().split("-")[0];
+  return [store.get(LANGUAGE, null), device].find((code) => Object.hasOwn(LANGUAGES, code)) ?? "en";
+}
+
+/** Translate a text of the app and fill in {name}. */
+const translate = (code, text, values = {}) =>
+  (LANGUAGES[code].texts[text] ?? text).replace(/\{(\w+)\}/g, (_, key) => values[key]);
+const t = (text, values) => translate(language, text, values);
+
+/** "1.5" as it is written in this language. */
+const localNumber = (text) => text.replaceAll(".", LANGUAGES[language].decimal);
+
+/** Show the page in a language: also the texts that are in index.html. */
+function applyLanguage(code) {
+  language = code;
+  document.documentElement.lang = code;
+  for (const el of document.querySelectorAll("[data-t]")) {
+    el.dataset.t ||= el.textContent;
+    el.textContent = t(el.dataset.t);
+  }
+  const codes = Object.keys(LANGUAGES);
+  const next = codes[(codes.indexOf(code) + 1) % codes.length];
+  const button = document.getElementById("language");
+  button.textContent = LANGUAGES[next].name;
+  button.lang = next;
+  button.onclick = () => {
+    store.set(LANGUAGE, next);
+    applyLanguage(next);
+  };
+  if (state.raw) state.data = prepare(state.raw);
+  if (main.querySelector("h1")) render({ keepScroll: true }); // not while the recipes are loading
+}
 
 // --- Helpers -------------------------------------------------------------
 
@@ -29,7 +75,7 @@ function h(tag, props = {}, ...children) {
 const fullTitle = (r) => (r.version ? `${r.title} – ${r.version}` : r.title);
 
 /** Lowercase and drop accents, so "crepe" finds "crêpe". */
-const normalize = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const normalize = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ß", "ss");
 
 /** Turn **bold** into <strong> and, with a calculator, {500} into an amount that adjusts. */
 const inline = (text, calc) =>
@@ -47,7 +93,7 @@ function duration(minutes) {
 }
 
 const formatDate = (iso) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  new Date(iso).toLocaleDateString(LANGUAGES[language].locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** localStorage that never throws (it can be blocked or full). */
 const store = {
@@ -65,6 +111,8 @@ const store = {
   },
 };
 
+let language = pickLanguage();
+
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
 /** A photo that can't be loaded (e.g. offline) disappears instead of leaving a gap. */
@@ -79,11 +127,11 @@ function gallery({ title, images = [] }) {
   if (!images.length) return null;
   const photos = images.map((name, i) =>
     photo(`images/${encodeURIComponent(name)}`, {
-      alt: images.length > 1 ? `${title}, photo ${i + 1} of ${images.length}` : title,
+      alt: images.length > 1 ? t("{title}, photo {n} of {total}", { title, n: i + 1, total: images.length }) : title,
       loading: i ? "lazy" : "eager",
     }));
   return photos.length > 1
-    ? h("div", { className: "photos several", role: "group", "aria-label": "Photos", tabIndex: 0 }, photos)
+    ? h("div", { className: "photos several", role: "group", "aria-label": t("Photos"), tabIndex: 0 }, photos)
     : h("div", { className: "photos" }, photos);
 }
 
@@ -132,35 +180,59 @@ const makeVersion = (recipe, { id, name, notes, ...changes }) => ({
   gluten_pending: Boolean(recipe.gluten_pending || changes.gluten_pending),
 });
 
-/** Put the checked and unchecked recipes into one list. Everything unchecked is marked. */
-function prepare(data) {
+/**
+ * Put translated texts over a recipe or version. Amounts, diets and checks always come
+ * from the original, and texts without a translation stay in English.
+ */
+const localize = (item, texts = {}) => ({
+  ...item,
+  ...texts,
+  ingredients: item.ingredients.map((ingredient, i) =>
+    ({ ...ingredient, ...texts.ingredients?.[i], tick: tickKey(ingredient), english: ingredient.name })),
+});
+
+/** All recipes with their versions in one language. Everything unchecked is marked. */
+function localizedRecipes(data, code) {
   const mark = (list) => (list ?? []).map((item) => ({ ...item, unchecked: true }));
-  data.recipes = [...data.recipes, ...mark(data.unchecked)].sort((a, b) => a.title.localeCompare(b.title, "en"));
-  for (const recipe of data.recipes) {
-    const variants = [...(recipe.variants ?? []), ...mark(recipe.unchecked_variants)];
-    recipe.versions = [recipe, ...variants.map((variant) => makeVersion(recipe, variant))];
+  return [...data.recipes, ...mark(data.unchecked)].map((original) => {
+    const { versions = {}, checked, missing, ...texts } = original.translations?.[code] ?? {};
+    const recipe = localize(original, texts);
     recipe.path = recipe.slug;
-    for (const version of recipe.versions) {
-      version.versions = recipe.versions;
-      addIndex(version, data.categories);
-    }
-  }
+    recipe.translation = { exists: Boolean(original.translations?.[code]), checked, missing };
+    const variants = [...(original.variants ?? []), ...mark(original.unchecked_variants)];
+    recipe.versions = [recipe, ...variants.map((variant) => makeVersion(recipe, localize(variant, versions[variant.id])))];
+    for (const version of recipe.versions) version.versions = recipe.versions;
+    return recipe;
+  });
+}
+
+/** The data for the current language. The search finds the words of all languages. */
+function prepare(data) {
+  const all = Object.keys(LANGUAGES).map((code) => [code, localizedRecipes(data, code)]);
+  const recipes = all.find(([code]) => code === language)[1];
+  recipes.forEach((recipe, i) => recipe.versions.forEach((version, j) =>
+    addIndex(version, all.map(([code, list]) => [code, list[i].versions[j]]), data.categories)));
+  recipes.sort((a, b) => a.title.localeCompare(b.title, language));
+  return { ...data, recipes };
 }
 
 const isVisible = (version) => state.showUnchecked || !version.unchecked;
 
-function addIndex(version, categories) {
+function addIndex(version, translations, categories) {
   version.diets = new Set(version.diet);
   if (version.diets.has("vegan")) VEGAN_INCLUDES.forEach((diet) => version.diets.add(diet));
-  version.titleIndex = normalize(version.title);
+  version.titleIndex = normalize(translations.map(([, r]) => r.title).join(" "));
   version.searchIndex = normalize(
     [
-      version.title,
-      version.description,
-      categories[version.category],
       ...(version.tags ?? []),
       ...version.diets,
-      ...version.ingredients.map((i) => i.name),
+      ...translations.flatMap(([code, r]) => [
+        r.title,
+        r.description,
+        translate(code, categories[version.category]),
+        ...[...version.diets].map((diet) => translate(code, capitalize(diet))),
+        ...r.ingredients.map((i) => i.name),
+      ]),
     ].join(" "),
   );
 }
@@ -173,10 +245,9 @@ async function load() {
     const json = await response.text();
     const stale = response.headers.has("X-From-Cache"); // set by sw.js
     if (json === state.json && stale === state.stale) return;
-    const data = JSON.parse(json);
-    if (!stale && updateApp(data.app)) return;
-    prepare(data);
-    Object.assign(state, { data, json, stale });
+    const raw = JSON.parse(json);
+    if (!stale && updateApp(raw.app)) return;
+    Object.assign(state, { raw, data: prepare(raw), json, stale });
   } catch (error) {
     console.error(error);
     if (state.data && state.stale) return;
@@ -206,8 +277,8 @@ function search() {
 // --- Start page ----------------------------------------------------------
 
 const warningBadges = (recipe) => [
-  recipe.gluten_pending && h("span", { className: "badge warn" }, "Gluten not checked"),
-  recipe.untested && h("span", { className: "badge warn" }, "Untested"),
+  recipe.gluten_pending && h("span", { className: "badge warn" }, t("Gluten not checked")),
+  recipe.untested && h("span", { className: "badge warn" }, t("Untested")),
 ].filter(Boolean);
 
 function card(recipe) {
@@ -216,14 +287,14 @@ function card(recipe) {
     h("a", { className: "card", href: `#/recipe/${recipe.path}` },
       preview(recipe),
       h("div", { className: "card-text" },
-        h("span", { className: "category" }, state.data.categories[recipe.category]),
+        h("span", { className: "category" }, t(state.data.categories[recipe.category])),
         h("h2", {}, recipe.title),
         h("span", { className: "badges" },
-          recipe.version && h("span", { className: "badge" }, `${recipe.version} version`),
+          recipe.version && h("span", { className: "badge" }, t("{name} version", { name: recipe.version })),
           warningBadges(recipe)),
         recipe.description && h("p", {}, recipe.description),
         h("span", { className: "meta" },
-          [time && duration(time), recipe.difficulty && capitalize(recipe.difficulty)].filter(Boolean).join(" · ")),
+          [time && duration(time), recipe.difficulty && t(capitalize(recipe.difficulty))].filter(Boolean).join(" · ")),
       ),
     ),
   );
@@ -235,7 +306,8 @@ function listPage() {
   const versions = state.data.recipes.flatMap((r) => r.versions);
   const visible = versions.filter(isVisible);
   const used = new Set(visible.map((r) => r.category));
-  const categories = [["", "All"], ...Object.entries(state.data.categories).filter(([slug]) => used.has(slug))];
+  const categories = [["", t("All")],
+    ...Object.entries(state.data.categories).filter(([slug]) => used.has(slug)).map(([slug, name]) => [slug, t(name)])];
   if (!used.has(state.category)) state.category = "";
 
   const diets = DIETS.filter((diet) => visible.some((r) => r.diets.has(diet)));
@@ -245,7 +317,7 @@ function listPage() {
     h("button", { type: "button", className: "chip", onclick: () => { onclick(); update(); } }, name);
   const categoryChips = categories.map(([slug, name]) => chip(name, () => { state.category = slug; }));
   const dietChips = diets.map((diet) =>
-    chip(capitalize(diet), () => state.diets.delete(diet) || state.diets.add(diet)));
+    chip(t(capitalize(diet)), () => state.diets.delete(diet) || state.diets.add(diet)));
   const untested = h("button", {
     type: "button",
     className: "chip untested",
@@ -255,7 +327,7 @@ function listPage() {
       render({ keepScroll: true }); // the other filters can change too
       main.querySelector(".untested").focus({ preventScroll: true });
     },
-  }, "Show untested");
+  }, t("Show untested"));
   const filter = (name, chips) =>
     h("div", { className: "filter", role: "group", "aria-label": name },
       h("span", { className: "filter-name" }, name), chips);
@@ -266,18 +338,18 @@ function listPage() {
     const found = search();
     results.replaceChildren(...found.map(card));
     count.textContent = found.length
-      ? `${found.length} ${found.length === 1 ? "recipe" : "recipes"}`
-      : "No recipes found. Try a different word or filter.";
+      ? t(found.length === 1 ? "{n} recipe" : "{n} recipes", { n: found.length })
+      : t("No recipes found. Try a different word or filter.");
   }
   update();
 
   return [
-    h("h1", { tabIndex: -1 }, "Gluten-free recipes"),
+    h("h1", { tabIndex: -1 }, t("Gluten-free recipes")),
     h("input", {
       type: "search",
       className: "search",
-      placeholder: "Search recipes or ingredients",
-      "aria-label": "Search recipes or ingredients",
+      placeholder: t("Search recipes or ingredients"),
+      "aria-label": t("Search recipes or ingredients"),
       autocomplete: "off",
       value: state.query,
       oninput: (event) => {
@@ -285,9 +357,9 @@ function listPage() {
         update();
       },
     }),
-    filter("Category", categoryChips),
-    diets.length > 0 && filter("Diet", dietChips),
-    versions.some((r) => r.unchecked) && filter("Status", untested),
+    filter(t("Category"), categoryChips),
+    diets.length > 0 && filter(t("Diet"), dietChips),
+    versions.some((r) => r.unchecked) && filter(t("Status"), untested),
     count,
     results,
   ];
@@ -349,15 +421,15 @@ function makeCalculator(recipe) {
       listeners.forEach((listener) => listener());
     },
     format(text, unit) {
-      if (calc.factor === 1) return text.replace("-", "–");
+      if (calc.factor === 1) return localNumber(text.replace("-", "–"));
       const values = parseAmount(text).map((value) =>
         (calc.round ? rounded(value * calc.factor, unit) : exact(value * calc.factor)));
-      return [...new Set(values)].join("–");
+      return localNumber([...new Set(values)].join("–"));
     },
-    /** A piece of text that always shows the current amount. */
+    /** Always shows the current amount. Browsers must not translate it, or it could stop changing. */
     amount(text, unit) {
-      const node = document.createTextNode("");
-      calc.onChange(() => { node.data = calc.format(text, unit); });
+      const node = h("span", { translate: false });
+      calc.onChange(() => { node.textContent = calc.format(text, unit); });
       return node;
     },
     /** Replace the marked amounts in "Add {500} ml water". */
@@ -369,13 +441,13 @@ function makeCalculator(recipe) {
 
 /** Choose the portions, or how much of one ingredient there is. */
 function amountPicker(recipe, calc) {
-  const unit = recipe.servings_unit ?? "servings";
+  const unit = recipe.servings_unit ?? t("servings");
   const portions = () => Number((calc.factor * recipe.servings).toFixed(6));
 
   /** A number field that follows the calculator, except while someone types in it. */
   function numberField(label, current, unitOf, apply) {
     const show = () => {
-      field.value = current();
+      field.value = localNumber(current());
       field.removeAttribute("aria-invalid");
     };
     const field = h("input", {
@@ -394,13 +466,13 @@ function amountPicker(recipe, calc) {
     return { field, show };
   }
 
-  const { field } = numberField(`Number of ${unit}`, () => exact(portions()), () => null,
+  const { field } = numberField(t("Number of {unit}", { unit }), () => exact(portions()), () => null,
     (value) => calc.setFactor(value / recipe.servings));
   const step = (name, label, next) => h("button", {
     type: "button", className: "chip", "aria-label": label, onclick: () => calc.setFactor(next() / recipe.servings),
   }, name);
-  const less = step("−", `Fewer ${unit}`, () => Math.ceil(portions()) - 1);
-  const more = step("+", `More ${unit}`, () => Math.floor(portions()) + 1);
+  const less = step("−", t("Fewer {unit}", { unit }), () => Math.ceil(portions()) - 1);
+  const more = step("+", t("More {unit}", { unit }), () => Math.floor(portions()) + 1);
   calc.onChange(() => { less.disabled = portions() <= 1; });
 
   // Ranges and "to taste" are too vague to calculate from.
@@ -411,23 +483,23 @@ function amountPicker(recipe, calc) {
     const item = () => usable[select.selectedIndex];
     const base = () => parseAmount(item().amount)[0];
     const unitName = h("span", {});
-    const select = h("select", { "aria-label": "Ingredient" }, usable.map((entry) =>
+    const select = h("select", { "aria-label": t("Ingredient") }, usable.map((entry) =>
       h("option", {}, twice(entry) && entry.group ? `${entry.name} (${entry.group})` : entry.name)));
-    const amount = numberField("Amount you have", () => exact(base() * calc.factor), () => item().unit,
+    const amount = numberField(t("Amount you have"), () => exact(base() * calc.factor), () => item().unit,
       (value) => calc.setFactor(value / base()));
     const choose = () => {
-      unitName.textContent = item().unit ?? "";
+      unitName.textContent = item().unit ? t(item().unit) : "";
       amount.show();
     };
     select.addEventListener("change", choose);
     choose();
     have = h("details", {},
-      h("summary", {}, "I have a different amount"),
-      h("p", {}, "Choose an ingredient and enter how much you have. For a mix, such as turkey and beef, enter the total."),
+      h("summary", {}, t("I have a different amount")),
+      h("p", {}, t("Choose an ingredient and enter how much you have. For a mix, such as turkey and beef, enter the total.")),
       select, h("div", { className: "row" }, amount.field, unitName));
   }
 
-  const round = h("button", { type: "button", className: "chip", onclick: () => calc.setRound(!calc.round) }, "Round amounts");
+  const round = h("button", { type: "button", className: "chip", onclick: () => calc.setRound(!calc.round) }, t("Round amounts"));
   const reset = h("button", {
     type: "button",
     className: "clear",
@@ -435,17 +507,20 @@ function amountPicker(recipe, calc) {
       calc.setFactor(1);
       more.focus(); // this button is hidden now
     },
-  }, "Reset amounts");
+  }, t("Reset amounts"));
   const status = h("p", { className: "scaled", role: "status" });
   const hint = h("p", { className: "hint" },
-    "Times, temperatures and pan sizes stay the same, so check them yourself. The notes show the original amounts.",
-    ["bread", "baking"].includes(recipe.category) && " Baking is sensitive: better bake several batches than one very big one.");
+    t("Times, temperatures and pan sizes stay the same, so check them yourself. The notes show the original amounts."),
+    ["bread", "baking"].includes(recipe.category) && ` ${t("Baking is sensitive: better bake several batches than one very big one.")}`);
   const extra = h("div", { className: "row" }, round, reset);
   calc.onChange(() => {
     const changed = calc.factor !== 1;
     extra.hidden = hint.hidden = !changed;
     round.setAttribute("aria-pressed", calc.round);
-    status.textContent = changed ? `Calculated for ${exact(portions())} ${unit} (original: ${recipe.servings})` : "";
+    status.textContent = changed
+      ? t("Calculated for {n} {unit} (original: {original})",
+        { n: localNumber(exact(portions())), unit, original: localNumber(String(recipe.servings)) })
+      : "";
   });
 
   return h("div", { className: "amounts" },
@@ -455,7 +530,7 @@ function amountPicker(recipe, calc) {
 // --- Recipe page ---------------------------------------------------------
 
 // Ticks are saved by ingredient text, so they survive a reload, and a changed
-// ingredient starts unticked again.
+// ingredient starts unticked again. Always the English text, so they also survive a new language.
 const TICKS = "celia-ticks";
 const tickKey = (item) => [item.group, item.amount, item.unit, item.name].join("|");
 
@@ -478,7 +553,7 @@ function ingredientPanel(recipe, calc) {
       changed();
       boxes[0].focus();
     },
-  }, "Clear all");
+  }, t("Clear all"));
   function changed() {
     saveTicks(recipe.path, ticks);
     clear.hidden = !boxes.some((box) => box.checked);
@@ -495,7 +570,7 @@ function ingredientPanel(recipe, calc) {
       nodes.push(group ? h("h3", {}, group) : "", list);
     }
     const link = item.links?.find((slug) => published.has(slug));
-    const key = tickKey(item);
+    const key = item.tick;
     const box = h("input", {
       type: "checkbox",
       checked: ticks.has(key),
@@ -511,18 +586,18 @@ function ingredientPanel(recipe, calc) {
         h("label", {},
           box,
           h("span", {},
-            item.amount && h("strong", {}, calc.amount(item.amount, item.unit), item.unit && ` ${item.unit}`),
+            item.amount && h("strong", {}, calc.amount(item.amount, item.unit), item.unit && ` ${t(item.unit)}`),
             item.amount && " ",
             link ? h("a", { href: `#/recipe/${link}` }, item.name) : item.name,
             item.note && h("span", { className: "note" }, ", ", calc.fill(item.note)),
-            item.replaces && h("span", { className: "replaces" }, `instead of ${item.replaces}`)),
+            item.replaces && h("span", { className: "replaces" }, t("instead of {name}", { name: item.replaces }))),
         ),
       ),
     );
   });
   clear.hidden = !boxes.some((box) => box.checked);
   return h("section", { className: "panel" },
-    h("div", { className: "panel-head" }, h("h2", {}, "Ingredients"), clear), amountPicker(recipe, calc), nodes);
+    h("div", { className: "panel-head" }, h("h2", {}, t("Ingredients")), clear), amountPicker(recipe, calc), nodes);
 }
 
 // Keep the screen on while a recipe is open, if the reader wants that.
@@ -563,14 +638,14 @@ function toolbar(recipe) {
       const on = !store.get(AWAKE, false);
       store.set(AWAKE, on);
       awake.setAttribute("aria-pressed", on);
-      message.textContent = on ? "The screen stays on while a recipe is open." : "";
+      message.textContent = on ? t("The screen stays on while a recipe is open.") : "";
       if (!(await updateWakeLock())) {
         store.set(AWAKE, false);
         awake.setAttribute("aria-pressed", false);
-        message.textContent = "Your device did not allow this. Battery saver may be on.";
+        message.textContent = t("Your device did not allow this. Battery saver may be on.");
       }
     },
-  }, "Keep screen on");
+  }, t("Keep screen on"));
 
   const share = h("button", {
     type: "button",
@@ -582,13 +657,13 @@ function toolbar(recipe) {
           await navigator.share({ title: fullTitle(recipe), url });
         } else {
           await navigator.clipboard.writeText(url);
-          message.textContent = "Link copied.";
+          message.textContent = t("Link copied.");
         }
       } catch (error) {
-        if (error.name !== "AbortError") message.textContent = `Copy this link: ${url}`;
+        if (error.name !== "AbortError") message.textContent = t("Copy this link: {url}", { url });
       }
     },
-  }, "Share");
+  }, t("Share"));
 
   return h("div", { className: "toolbar" }, awake || "", share, message);
 }
@@ -605,10 +680,10 @@ const SOURCES = {
 function versionPicker(recipe) {
   const versions = recipe.versions.filter((version) => isVisible(version) || version === recipe || !version.version);
   if (versions.length < 2) return "";
-  return h("nav", { className: "filter versions", "aria-label": "Version" },
-    h("span", { className: "filter-name" }, "Version"),
+  return h("nav", { className: "filter versions", "aria-label": t("Version") },
+    h("span", { className: "filter-name" }, t("Version")),
     versions.map((version) => {
-      const link = h("a", { className: "chip", href: `#/recipe/${version.path}` }, version.version ?? "Original");
+      const link = h("a", { className: "chip", href: `#/recipe/${version.path}` }, version.version ?? t("Original"));
       if (version.path === recipe.path) link.setAttribute("aria-current", "page");
       return link;
     }));
@@ -620,35 +695,46 @@ const noteList = (title, notes) => (notes?.length ? [
 ] : "");
 
 const uncheckedWarning = (recipe) => recipe.unchecked && h("div", { className: "warning", role: "note" },
-  recipe.gluten_pending && h("p", {}, h("strong", {}, "Gluten not checked. "),
-    "Nobody has confirmed yet that this recipe is gluten-free. Check every ingredient yourself before you cook it."),
-  recipe.untested && h("p", {}, h("strong", {}, "Untested. "), "Nobody has cooked this recipe yet."));
+  recipe.gluten_pending && h("p", {}, h("strong", {}, t("Gluten not checked.")), " ",
+    t("Nobody has confirmed yet that this recipe is gluten-free. Check every ingredient yourself before you cook it.")),
+  recipe.untested && h("p", {}, h("strong", {}, t("Untested.")), " ", t("Nobody has cooked this recipe yet.")));
+
+/** Says so if a translation is missing, incomplete or not confirmed by the owner. */
+function translationNote({ translation: { exists, checked, missing } }) {
+  if (language === "en") return "";
+  const text = !exists ? t("This recipe is not translated yet.") : [
+    missing && t("Some texts are not translated yet and shown in English."),
+    !checked && t("This translation has not been checked yet. If anything is unclear, the English original counts."),
+  ].filter(Boolean).join(" ");
+  return text && h("p", { className: "translation" }, text);
+}
 
 /** Advice that no ingredient check can give. */
 const kitchenAdvice = (recipe) => h("div", { className: "kitchen" },
-  h("p", {}, h("strong", {}, "Use clean equipment. "),
-    "Air fryers, toasters, colanders, grinders and wooden spoons can carry gluten from other food."),
-  recipe.ingredients.some((item) => /\boats?\b|\boatmeal\b/i.test(item.name)) &&
-    h("p", {}, h("strong", {}, "Contains oats. "),
-      "Some people with celiac disease react even to certified gluten-free oats. Ask your guests first."));
+  h("p", {}, h("strong", {}, t("Use clean equipment.")), " ",
+    t("Air fryers, toasters, colanders, grinders and wooden spoons can carry gluten from other food.")),
+  recipe.ingredients.some((item) => /\boats?\b|\boatmeal\b/i.test(item.english)) &&
+    h("p", {}, h("strong", {}, t("Contains oats.")), " ",
+      t("Some people with celiac disease react even to certified gluten-free oats. Ask your guests first.")));
 
 function recipePage(recipe) {
   const calc = makeCalculator(recipe);
   const facts = [
-    ["Makes", [calc.amount(String(recipe.servings)), ` ${recipe.servings_unit ?? "servings"}`]],
-    ["Prep", duration(recipe.prep_time ?? 0)],
-    ["Cook", duration(recipe.cook_time ?? 0)],
-    ["Rest", duration(recipe.rest_time ?? 0)],
-    ["Difficulty", capitalize(recipe.difficulty ?? " ").trim()],
-    ["Diet", (recipe.diet ?? []).map(capitalize).join(", ")],
+    [t("Makes"), [calc.amount(String(recipe.servings)), ` ${recipe.servings_unit ?? t("servings")}`]],
+    [t("Prep"), duration(recipe.prep_time ?? 0)],
+    [t("Cook"), duration(recipe.cook_time ?? 0)],
+    [t("Rest"), duration(recipe.rest_time ?? 0)],
+    [t("Difficulty"), recipe.difficulty && t(capitalize(recipe.difficulty))],
+    [t("Diet"), (recipe.diet ?? []).map((diet) => t(capitalize(diet))).join(", ")],
   ].filter(([, value]) => value);
 
   return [
-    h("a", { className: "back", href: "#/" }, "← All recipes"),
+    h("a", { className: "back", href: "#/" }, t("← All recipes")),
     h("article", {},
-      h("span", { className: "category" }, state.data.categories[recipe.category]),
+      h("span", { className: "category" }, t(state.data.categories[recipe.category])),
       h("h1", { tabIndex: -1 }, fullTitle(recipe)),
       uncheckedWarning(recipe),
+      translationNote(recipe),
       recipe.description && h("p", { className: "lead" }, recipe.description),
       versionPicker(recipe),
       toolbar(recipe),
@@ -657,15 +743,19 @@ function recipePage(recipe) {
       h("div", { className: "columns" },
         ingredientPanel(recipe, calc),
         h("section", {},
-          h("h2", {}, "Instructions"),
+          h("h2", {}, t("Instructions")),
           kitchenAdvice(recipe),
           h("ol", { className: "steps" },
             recipe.steps.map((step) => h("li", {}, h("h3", {}, calc.fill(step.title)), h("p", {}, inline(step.text, calc))))),
-          noteList(`Notes on the ${recipe.version} version`, recipe.versionNotes),
-          noteList(recipe.version ? "Notes on the original recipe" : "Notes", recipe.notes)),
+          noteList(t("Notes on the {name} version", { name: recipe.version }), recipe.versionNotes),
+          noteList(t(recipe.version ? "Notes on the original recipe" : "Notes"), recipe.notes)),
       ),
       h("p", { className: "source" },
-        [recipe.source === "ai" && recipe.untested ? "Created with AI" : SOURCES[recipe.source], recipe.source_detail, `Updated ${formatDate(recipe.updated)}`].filter(Boolean).join(" · ")),
+        [
+          t(recipe.source === "ai" && recipe.untested ? "Created with AI" : SOURCES[recipe.source]),
+          recipe.source_detail,
+          t("Updated {date}", { date: formatDate(recipe.updated) }),
+        ].filter(Boolean).join(" · ")),
     ),
   ];
 }
@@ -687,27 +777,27 @@ function render({ keepScroll = false } = {}) {
   let page;
 
   if (!state.data) {
-    page = messagePage("Recipes could not be loaded", "Check your internet connection and try again.",
-      h("button", { type: "button", className: "chip", onclick: load }, "Try again"));
+    page = messagePage(t("Recipes could not be loaded"), t("Check your internet connection and try again."),
+      h("button", { type: "button", className: "chip", onclick: load }, t("Try again")));
   } else if (!path) {
     page = listPage();
   } else if (recipe) {
     page = recipePage(recipe);
   } else if (original) {
     // Never show the original instead: it may contain what the reader avoids.
-    page = messagePage("Version not found", "This version is not in the cookbook anymore.",
-      h("a", { href: `#/recipe/${original.path}` }, `Show the original recipe: ${original.title}`));
+    page = messagePage(t("Version not found"), t("This version is not in the cookbook anymore."),
+      h("a", { href: `#/recipe/${original.path}` }, t("Show the original recipe: {title}", { title: original.title })));
   } else {
-    page = messagePage("Recipe not found", "It may have been removed from the cookbook.",
-      h("a", { href: "#/" }, "Show all recipes"));
+    page = messagePage(t("Recipe not found"), t("It may have been removed from the cookbook."),
+      h("a", { href: "#/" }, t("Show all recipes")));
   }
 
   const notice = state.data && state.stale &&
     h("p", { className: "stale", role: "status" },
-      "The latest recipes could not be loaded. You are seeing the copy saved on this device.");
-  const version = h("p", { className: "version" }, `App version ${APP_VERSION}`);
+      t("The latest recipes could not be loaded. You are seeing the copy saved on this device."));
+  const version = h("p", { className: "version" }, t("App version {version}", { version: APP_VERSION }));
   main.replaceChildren(...[notice, page, version].flat().filter(Boolean));
-  document.title = recipe ? `${fullTitle(recipe)} – Celia` : "Celia – Gluten-free cookbook";
+  document.title = recipe ? `${fullTitle(recipe)} – Celia` : `Celia – ${t("Gluten-free cookbook")}`;
   window.scrollTo(0, keepScroll ? scroll : path ? 0 : state.listScroll);
   updateWakeLock();
 }
@@ -732,5 +822,8 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && Date.now() - state.loadedAt > REFRESH_AFTER_MS) load();
 });
 
+window.addEventListener("languagechange", () => applyLanguage(pickLanguage()));
+
+applyLanguage(language);
 load();
 navigator.serviceWorker?.register("sw.js").catch(console.error);

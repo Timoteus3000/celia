@@ -23,19 +23,20 @@
   <header class="top">
     <div class="bar">
       <a class="brand" href="#/"><img src="icons/icon.svg" alt="" width="32" height="32">Celia</a>
-      <label class="theme">Theme
+      <button type="button" id="language"></button>
+      <label class="theme"><span data-t>Theme</span>
         <select id="theme">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
+          <option value="system" data-t>System</option>
+          <option value="light" data-t>Light</option>
+          <option value="dark" data-t>Dark</option>
         </select>
       </label>
     </div>
-    <p class="reminder"><strong>Check every label for gluten,</strong> every time you shop. Ingredients can change.</p>
+    <p class="reminder"><strong data-t>Check every label for gluten,</strong> <span data-t>every time you shop. Ingredients can change.</span></p>
   </header>
   <main id="main">
     <p class="status">Loading recipes…</p>
-    <noscript><p class="status">Please turn on JavaScript to see the recipes.</p></noscript>
+    <noscript><p class="status">Please turn on JavaScript to see the recipes. Bitte schalte JavaScript ein, um die Rezepte zu sehen.</p></noscript>
   </main>
 </body>
 </html>

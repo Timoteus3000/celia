@@ -77,6 +77,8 @@ contains_gluten:
 
 # Substrings that are safe even though they contain a flag word above.
 safe_exceptions:
+  - beere # German "Beeren", not beer
+  - probier # German "probieren", not Bier
   - buckwheat
   - gruyere
   - fryer

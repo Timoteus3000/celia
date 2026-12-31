@@ -26,7 +26,13 @@ python scripts/confirm_gluten.py
 git config core.hooksPath .githooks
 ```
 
-7. Add up to 5 photos to a recipe. The script makes small copies, removes the location, and leaves your originals alone:
+7. Read new German translations and confirm them. Until then, the website says that they have not been checked:
+
+```bash
+python scripts/confirm_translation.py de
+```
+
+8. Add up to 5 photos to a recipe. The script makes small copies, removes the location, and leaves your originals alone:
 
 ```bash
 python scripts/add_photo.py apple-cake "C:/path/to/photo.jpg"
@@ -41,13 +47,16 @@ The first photo is the cover. To change the order, edit `images` in the recipe.
 | `cookbook/recipes/` | One recipe per file, flat structure, categories in front matter |
 | `cookbook/indexes/` | Indexes: A–Z, by category, untested, favorites |
 | `cookbook/templates/` | Templates for a recipe and for a version |
+| `cookbook/translations/` | Translated texts of the recipes, one folder per language |
 | `cookbook/images/` | Photos, named after the recipe |
 | `schema/` | Format definition: fields, categories, units, gluten and diet word lists |
 | `scripts/validate.py` | Checks all recipes (also runs in GitHub Actions) |
 | `scripts/confirm_gluten.py` | Confirms the ingredients behind `gluten_check: passed` |
+| `scripts/confirm_translation.py` | Confirms new or changed translations |
 | `scripts/add_photo.py` | Shrinks photos and adds them to a recipe |
 | `scripts/build_site.py` | Builds the website from the recipes |
 | `app/` | The website (search, offline mode, installable), see [app/README.md](app/README.md) |
+| `ideas/` | Private plans, only on my computer and not in Git |
 | `CLAUDE.md` | Instructions for Claude and other agents |
 
 ## Recipe Status

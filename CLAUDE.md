@@ -23,6 +23,10 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 - `cookbook/gluten-checks.json` – the ingredients, steps and notes that the owner has confirmed for every `passed`. Written by `scripts/confirm_gluten.py`, never edit it.
 - `scripts/validate.py` – validates every recipe. Its ingredient parser is the reference implementation for the app; `scripts/test_validate.py` pins its behavior (`python -m pytest scripts`).
 - `scripts/confirm_gluten.py` – shows what is new or has changed in every `passed` recipe (ingredients, steps, notes, descriptions, not amounts), and asks the owner to confirm it. Until then the validator reports an error and nothing is published.
+- `cookbook/translations/<language>/` – one file per recipe with the translated texts, see "Translations".
+- `cookbook/translation-checks.json` – the translations the owner has confirmed. Written by `scripts/confirm_translation.py`, never edit it.
+- `scripts/translations.py` – reads and checks the translations. `scripts/confirm_translation.py de` shows new translations and asks the owner to confirm them. Until then the website shows a note.
+- `ideas/` – private plans for later (more languages, Impressum). Ignored by Git and only on the owner's computer: never commit it, and never quote it in files that are committed.
 - `scripts/add_photo.py` – `python scripts/add_photo.py <recipe> <photo> …` shrinks photos, removes location and camera data and adds them to the recipe. Never commit an original photo: the repo is public. `.gitignore`, the validator and `.githooks/pre-commit` block them.
 - `scripts/build_site.py` – exports the recipes to `recipes.json` and builds the website into `app/dist/` (generated, never edit). Only `tested`/`favorite` recipes with `gluten_check: passed` go into `recipes`, and each version needs both itself. All others go into `unchecked` / `unchecked_variants`: the app hides them by default and always shows them with a warning. Never mix the two or remove a warning.
 - `app/` – the website: plain HTML, CSS and JavaScript, no framework, no dependencies. `scripts/test_site.py` tests it in a real browser. See `app/README.md`.
@@ -49,7 +53,7 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
   - Required: `- Diet: …` (all diets the version meets, comma-separated), `- Status: …`, `- Gluten check: …` and at least one `- Replace: <old ingredient> → <new ingredient line>`.
   - The old ingredient is its name without the note (`eggs`). If it is used with different amounts, add the amount (`65 g butter`). Every replaced line shows the full new line, including the amount.
   - Optional: `- Step 5: **Short title** – …` replaces that step, `- Description: …` replaces the description, `- Note: …` adds a note (repeatable).
-- Everything in this repo is in **English**: recipe content, code, frontmatter keys, enum values, docs and commit messages.
+- Everything in this repo is in **English**, except `cookbook/translations/` and `app/lang/`: recipe content, code, frontmatter keys, enum values, docs and commit messages.
 
 ## Gluten-free rules (non-negotiable)
 
@@ -62,6 +66,15 @@ A personal gluten-free cookbook. Recipes are Markdown files in an Obsidian vault
 - A missing "gluten-free" label is an error, and so is every product that may contain traces of gluten. "Not gluten-free" or "gluten-free if needed" is no label.
 - A `passed` recipe can only link to base recipes that are `passed` too.
 - The word lists can never be complete: always check an ingredient yourself, also when the validator is silent.
+
+## Translations
+
+- English is the original. German (`de`) is the first translation: "du" form, product names stay as they are.
+- `cookbook/translations/de/<recipe>.md` holds pairs: the exact English text as `> …`, an empty line, then the translation. Ingredients are written without amount and unit (`> butter, melted`), steps with their bold title but without the number.
+- Keep every number, every `{}` amount and every "gluten-free" or trace warning. In the text write `1,5`, but keep `{1.5}` as it is: the app formats it. The validator checks this, and also gluten words and diets in the translation.
+- When you create or change a recipe, translate the new texts too and remove old pairs. A missing translation is only a warning: the website then shows the English text.
+- **Only the owner** confirms translations. Never answer `scripts/confirm_translation.py` with yes unless the owner has told you in this conversation that they read them.
+- App texts: write the English text in `t("…")` in `app.js` and add it to `app/lang/de.js`.
 
 ## Recipes you create
 
